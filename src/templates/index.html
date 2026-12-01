@@ -166,6 +166,7 @@
       </ul>
 
       <!-- Right: Leader & Alert Actions (Moved out of congested top bar) -->
+      {% if user.is_staff %}
       <div class="flex items-center gap-2">
         <button onclick="openVenueModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-marian-950 font-bold text-xs shadow-xs active:scale-95 transition flex items-center space-x-1.5 whitespace-nowrap">
           <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
@@ -177,6 +178,7 @@
           <span>WhatsApp Alert</span>
         </button>
       </div>
+      {% endif %}
 
     </div>
   </nav>
@@ -314,6 +316,7 @@
             </div>
           </div>
 
+          {% if user.is_staff%}
           <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
             <button onclick="shareWednesdayReminder()" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-semibold shadow-sm transition flex items-center justify-center space-x-2">
               <i data-lucide="share" class="w-4 h-4"></i>
@@ -324,6 +327,7 @@
               <span>Copy</span>
             </button>
           </div>
+          {% endif %}
         </article>
 
         <!-- THURSDAY CARD -->
@@ -376,6 +380,7 @@
             </div>
           </div>
 
+          {% if user.is_staff %}
           <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
             <button onclick="shareThursdayReminder()" class="flex-1 py-3 px-4 rounded-xl bg-marian-800 hover:bg-marian-900 active:scale-[0.98] text-amber-300 text-xs font-semibold shadow-sm transition flex items-center justify-center space-x-2">
               <i data-lucide="share" class="w-4 h-4"></i>
@@ -386,6 +391,7 @@
               <span>Copy</span>
             </button>
           </div>
+          {% endif %}
         </article>
 
       </div>
@@ -917,17 +923,19 @@
 
   <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
   <script>
+    const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
+
     // State storage for weekly venues and activities
     const sccState = {
       wednesday: {
-        venue: "Block 3, Room 14 (Host: Bro. Dennis Njoroge)",
-        time: "7:30 PM – 9:30 PM",
-        animator: "Dennis Njoroge",
-        notes: "Gospel discussion on the Good Samaritan, Intercessory Rosary, and semestral logistics check."
+        venue: "{{ wednesday.venue|default:'Block 3, Room 14 (Host: Bro. Dennis Njoroge)'|escapejs }}",
+        time: "{{ wednesday.time_range|default:'7:30 PM – 9:30 PM'|escapejs }}",
+        animator: "{{ wednesday.animator|default:'Dennis Njoroge'|escapejs }}",
+        notes: "{{ wednesday.notes|default:'Gospel discussion on the Good Samaritan, Intercessory Rosary, and semestral logistics check.'|escapejs }}"
       },
       thursday: {
-        venue: "Taita Taveta University Chapel (Main Sanctuary- AB2-003)",
-        time: "7:30 PM – 9:00 PM",
+        venue: "{{ thursday.venue|default:'Taita Taveta University Chapel (Main Sanctuary- AB2-003)'|escapejs }}",
+        time: "{{ thursday.time_range|default:'7:30 PM – 9:00 PM'|escapejs }}",
         notes: "Reverent silence observed upon entering. Benediction, Divine Mercy Chaplet, and personal guided meditation before the Blessed Sacrament."
       },
       currentFontSize: 14,
@@ -1036,15 +1044,25 @@
 
     // Apply current sccState values to the Home page cards immediately
     function applyVenueStateToUI() {
-      document.getElementById('cardWedVenue').textContent = sccState.wednesday.venue;
-      document.getElementById('cardWedTime').textContent = sccState.wednesday.time;
-      document.getElementById('heroWedTime').textContent = sccState.wednesday.time;
-      document.getElementById('cardWedNotes').textContent =
-        `Animation by ${sccState.wednesday.animator}. ${sccState.wednesday.notes}`;
+      const elWedVenue = document.getElementById('cardWedVenue');
+      const elWedTime = document.getElementById('cardWedTime');
+      const elHeroWedTime = document.getElementById('heroWedTime');
+      const elWedNotes = document.getElementById('cardWedNotes');
 
-      document.getElementById('cardThuVenue').textContent = sccState.thursday.venue;
-      document.getElementById('cardThuTime').textContent = sccState.thursday.time;
-      document.getElementById('heroThuTime').textContent = sccState.thursday.time;
+      if (elWedVenue) elWedVenue.textContent = sccState.wednesday.venue;
+      if (elWedTime) elWedTime.textContent = sccState.wednesday.time;
+      if (elHeroWedTime) elHeroWedTime.textContent = sccState.wednesday.time;
+      if (elWedNotes) {
+        elWedNotes.textContent = `Animation by ${sccState.wednesday.animator}. ${sccState.wednesday.notes}`;
+      }
+
+      const elThuVenue = document.getElementById('cardThuVenue');
+      const elThuTime = document.getElementById('cardThuTime');
+      const elHeroThuTime = document.getElementById('heroThuTime');
+
+      if (elThuVenue) elThuVenue.textContent = sccState.thursday.venue;
+      if (elThuTime) elThuTime.textContent = sccState.thursday.time;
+      if (elHeroThuTime) elHeroThuTime.textContent = sccState.thursday.time;
     }
 
     // Initialize application on page load
@@ -1061,21 +1079,23 @@
 
     // Calculate dynamic dates and liturgical information
     function updateLiturgicalDate() {
+      const el = document.getElementById('liturgicalDate');
+      if (!el) return;
       const now = new Date();
       const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
       const dateString = now.toLocaleDateString('en-US', options);
-      document.getElementById('liturgicalDate').textContent = dateString + " • St. Matthew SCC Community";
+      el.textContent = dateString + " • St. Matthew SCC Community";
     }
 
     // Auto-detect Catholic Rosary mystery based on day of week
     function selectTodayMystery() {
-      const day = new Date().getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+      const day = new Date().getDay();
       let mysteryKey = "joyful";
 
-      if (day === 1 || day === 6) mysteryKey = "joyful"; // Mon & Sat
-      else if (day === 2 || day === 5) mysteryKey = "sorrowful"; // Tue & Fri
-      else if (day === 3 || day === 0) mysteryKey = "glorious"; // Wed & Sun
-      else if (day === 4) mysteryKey = "luminous"; // Thursday
+      if (day === 1 || day === 6) mysteryKey = "joyful";
+      else if (day === 2 || day === 5) mysteryKey = "sorrowful";
+      else if (day === 3 || day === 0) mysteryKey = "glorious";
+      else if (day === 4) mysteryKey = "luminous";
 
       setRosaryMystery(mysteryKey);
     }
@@ -1084,13 +1104,14 @@
     function setRosaryMystery(key) {
       const data = rosaryData[key];
       const container = document.getElementById('rosaryMysteryContent');
-      
-      const badge = document.getElementById('currentDayMysteryBadge');
-      badge.textContent = "Selected: " + data.title.split(' (')[0];
+      if (!container || !data) return;
 
-      // Update button styling
+      const badge = document.getElementById('currentDayMysteryBadge');
+      if (badge) badge.textContent = "Selected: " + data.title.split(' (')[0];
+
       ['Joyful', 'Sorrowful', 'Glorious', 'Luminous'].forEach(name => {
         const btn = document.getElementById('btn' + name);
+        if (!btn) return;
         if (name.toLowerCase() === key) {
           btn.className = "p-3 rounded-2xl border text-center transition font-semibold text-xs bg-marian-900 text-white border-marian-900 shadow-sm";
         } else {
@@ -1131,23 +1152,25 @@
       const btnRosary = document.getElementById('subTabRosary');
       const btnPrayers = document.getElementById('subTabPrayers');
 
+      if (!panelReadings || !panelRosary || !panelPrayers) return;
+
       panelReadings.classList.add('hidden');
       panelRosary.classList.add('hidden');
       panelPrayers.classList.add('hidden');
 
       [btnReadings, btnRosary, btnPrayers].forEach(b => {
-        b.className = "px-4 py-2 rounded-xl transition text-slate-600 hover:text-marian-900";
+        if (b) b.className = "px-4 py-2 rounded-xl transition text-slate-600 hover:text-marian-900";
       });
 
       if (tab === 'readings') {
         panelReadings.classList.remove('hidden');
-        btnReadings.className = "px-4 py-2 rounded-xl transition bg-white text-marian-950 shadow-xs font-bold";
+        if (btnReadings) btnReadings.className = "px-4 py-2 rounded-xl transition bg-white text-marian-950 shadow-xs font-bold";
       } else if (tab === 'rosary') {
         panelRosary.classList.remove('hidden');
-        btnRosary.className = "px-4 py-2 rounded-xl transition bg-white text-marian-950 shadow-xs font-bold";
+        if (btnRosary) btnRosary.className = "px-4 py-2 rounded-xl transition bg-white text-marian-950 shadow-xs font-bold";
       } else if (tab === 'prayers') {
         panelPrayers.classList.remove('hidden');
-        btnPrayers.className = "px-4 py-2 rounded-xl transition bg-white text-marian-950 shadow-xs font-bold";
+        if (btnPrayers) btnPrayers.className = "px-4 py-2 rounded-xl transition bg-white text-marian-950 shadow-xs font-bold";
       }
     }
 
@@ -1155,12 +1178,14 @@
     function adjustReadingFont(direction) {
       sccState.currentFontSize = Math.max(12, Math.min(20, sccState.currentFontSize + direction));
       const container = document.getElementById('readingsContent');
-      container.style.fontSize = sccState.currentFontSize + 'px';
+      if (container) container.style.fontSize = sccState.currentFontSize + 'px';
     }
 
     // Render searchable member table
     function renderMemberTable(members) {
       const tbody = document.getElementById('memberTableBody');
+      if (!tbody) return;
+
       if (members.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">No member found matching your search.</td></tr>`;
         return;
@@ -1171,12 +1196,12 @@
           <td class="py-3 px-3 font-semibold text-slate-800">${m.name}</td>
           <td class="py-3 px-3 text-slate-500">${m.year}</td>
           <td class="py-3 px-3">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${m.semestral === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${m.semestral === 'Fully Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
               ${m.semestral}
             </span>
           </td>
           <td class="py-3 px-3">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${m.animation === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${m.animation === 'Fully Paid' || m.animation === 'FullyPaid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
               ${m.animation}
             </span>
           </td>
@@ -1187,15 +1212,30 @@
 
     // Filter members in real-time
     function filterMemberTable() {
-      const query = document.getElementById('memberSearchInput').value.toLowerCase();
-      const filtered = sccState.demoMembers.filter(m => 
+      const input = document.getElementById('memberSearchInput');
+      if (!input) return;
+      const query = input.value.toLowerCase();
+      const filtered = sccState.demoMembers.filter(m =>
         m.name.toLowerCase().includes(query) || m.year.toLowerCase().includes(query)
       );
       renderMemberTable(filtered);
     }
 
-    // Venue modal controls
+    // ==================== ADMIN-ONLY CONTROLS ====================
+    function requireAdminAccess(actionName) {
+      if (!IS_DJANGO_ADMIN) {
+        showToast(`Admin privileges required to ${actionName}.`);
+        return false;
+      }
+      return true;
+    }
+
+    // Venue modal controls (Admin Only)
     function openVenueModal() {
+      if (!requireAdminAccess("update weekly venues")) return;
+      const modal = document.getElementById('venueModal');
+      if (!modal) return;
+
       document.getElementById('inputWedVenue').value = sccState.wednesday.venue;
       document.getElementById('inputWedTime').value = sccState.wednesday.time;
       document.getElementById('inputWedAnimator').value = sccState.wednesday.animator;
@@ -1203,15 +1243,20 @@
       document.getElementById('inputThuVenue').value = sccState.thursday.venue;
       document.getElementById('inputThuTime').value = sccState.thursday.time;
 
-      document.getElementById('venueModal').classList.remove('hidden');
+      modal.classList.remove('hidden');
     }
 
     function closeVenueModal() {
-      document.getElementById('venueModal').classList.add('hidden');
+      const modal = document.getElementById('venueModal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function saveVenueChanges(e) {
-      e.preventDefault();
+      if (!requireAdminAccess("save venue changes")) {
+        if (e) e.preventDefault();
+        return;
+      }
+      if (e) e.preventDefault();
 
       sccState.wednesday.venue = document.getElementById('inputWedVenue').value;
       sccState.wednesday.time = document.getElementById('inputWedTime').value;
@@ -1220,7 +1265,6 @@
       sccState.thursday.venue = document.getElementById('inputThuVenue').value;
       sccState.thursday.time = document.getElementById('inputThuTime').value;
 
-      // Persist to localStorage so updates stay active across reloads and sync with Calendar
       const existingHost = JSON.parse(localStorage.getItem('scc_active_host')) || {};
       localStorage.setItem('scc_active_host', JSON.stringify({
         name: existingHost.name || "Bro. Dennis Njoroge",
@@ -1238,8 +1282,9 @@
       showToast("Venue, host, and animator updated and saved!");
     }
 
-    // WhatsApp Reminder Formatter
+    // WhatsApp Reminder Formatters (Admin Only)
     function shareWednesdayReminder() {
+      if (!requireAdminAccess("share the Wednesday notice")) return;
       const text = encodeURIComponent(
         `*St. Matthew Small Christian Community (SCC)*\n` +
         `🔔 *WEDNESDAY SERVICE REMINDER*\n\n` +
@@ -1252,6 +1297,7 @@
     }
 
     function shareThursdayReminder() {
+      if (!requireAdminAccess("share the adoration reminder")) return;
       const text = encodeURIComponent(
         `*St. Matthew Small Christian Community (SCC)*\n` +
         `🕊️ *HOLY HOUR & EUCHARISTIC ADORATION*\n\n` +
@@ -1264,6 +1310,7 @@
     }
 
     function shareWeeklyBroadcast() {
+      if (!requireAdminAccess("send the weekly broadcast")) return;
       const text = encodeURIComponent(
         `*St. Matthew SCC - Weekly Guide*\n` +
         `1️⃣ *Wednesday SCC Service:* ${sccState.wednesday.time} at ${sccState.wednesday.venue}\n` +
@@ -1275,6 +1322,7 @@
     }
 
     function shareAnimationNotice() {
+      if (!requireAdminAccess("share the animation duty notice")) return;
       const text = encodeURIComponent(
         `*Small christian community on duty*\n` +
         `Small christian community on duty to perform general cleaning, arrange chairs and rehearse on readings & prayers of the faithfuls on Saturday at 5:00 PM in the Main Chapel(St.Augustine Chaplainacy). Please be punctual!`
@@ -1283,13 +1331,14 @@
     }
 
     function copyReminderText(type) {
+      if (!requireAdminAccess("copy reminder notices")) return;
       let copyStr = "";
       if (type === 'wednesday') {
         copyStr = `St. Matthew SCC Wednesday Service Reminder:\nVenue: ${sccState.wednesday.venue}\nTime: ${sccState.wednesday.time}\nAnimator: ${sccState.wednesday.animator}`;
       } else {
         copyStr = `St. Matthew SCC Thursday Adoration Reminder:\nVenue: ${sccState.thursday.venue}\nTime: ${sccState.thursday.time}`;
       }
-      
+
       const el = document.createElement('textarea');
       el.value = copyStr;
       document.body.appendChild(el);
@@ -1305,31 +1354,34 @@
       const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
 
-      // 1. Wednesday SCC Service (Wednesdays at 7:30 PM)
-      const wed = getNextDayOfWeek(now, 3, 19, 30);
-      const diffWed = wed - now;
-      if (diffWed > 0) {
-        const d = Math.floor(diffWed / (1000 * 60 * 60 * 24));
-        const h = Math.floor((diffWed / (1000 * 60 * 60)) % 24);
-        const m = Math.floor((diffWed / (1000 * 60)) % 60);
-        document.getElementById('wedCountdownBadge').textContent = d > 0 ? `In ${d}d ${h}h ${m}m` : `In ${h}h ${m}m`;
-      } else {
-        document.getElementById('wedCountdownBadge').textContent = `Fellowship in session!`;
+      const wedBadge = document.getElementById('wedCountdownBadge');
+      if (wedBadge) {
+        const wed = getNextDayOfWeek(now, 3, 19, 30);
+        const diffWed = wed - now;
+        if (diffWed > 0) {
+          const d = Math.floor(diffWed / (1000 * 60 * 60 * 24));
+          const h = Math.floor((diffWed / (1000 * 60 * 60)) % 24);
+          const m = Math.floor((diffWed / (1000 * 60)) % 60);
+          wedBadge.textContent = d > 0 ? `In ${d}d ${h}h ${m}m` : `In ${h}h ${m}m`;
+        } else {
+          wedBadge.textContent = `Fellowship in session!`;
+        }
       }
 
-      // 2. Thursday Eucharistic Adoration (Thursdays at 7:30 PM)
-      const thu = getNextDayOfWeek(now, 4, 19, 30);
-      const diffThu = thu - now;
-      if (diffThu > 0) {
-        const d = Math.floor(diffThu / (1000 * 60 * 60 * 24));
-        const h = Math.floor((diffThu / (1000 * 60 * 60)) % 24);
-        const m = Math.floor((diffThu / (1000 * 60)) % 60);
-        document.getElementById('thuCountdownBadge').textContent = d > 0 ? `In ${d}d ${h}h ${m}m` : `In ${h}h ${m}m`;
-      } else {
-        document.getElementById('thuCountdownBadge').textContent = `Adoration in session!`;
+      const thuBadge = document.getElementById('thuCountdownBadge');
+      if (thuBadge) {
+        const thu = getNextDayOfWeek(now, 4, 19, 30);
+        const diffThu = thu - now;
+        if (diffThu > 0) {
+          const d = Math.floor(diffThu / (1000 * 60 * 60 * 24));
+          const h = Math.floor((diffThu / (1000 * 60 * 60)) % 24);
+          const m = Math.floor((diffThu / (1000 * 60)) % 60);
+          thuBadge.textContent = d > 0 ? `In ${d}d ${h}h ${m}m` : `In ${h}h ${m}m`;
+        } else {
+          thuBadge.textContent = `Adoration in session!`;
+        }
       }
 
-      // 3. Sunday Mass Animation Countdown (Sundays at 10:30 AM)
       const sun = getNextDayOfWeek(now, 0, 10, 30);
       const diffSun = Math.max(0, sun - now);
 
@@ -1363,6 +1415,7 @@
     function showToast(message) {
       const toast = document.getElementById('toastNotification');
       const msg = document.getElementById('toastMessage');
+      if (!toast || !msg) return;
       msg.textContent = message;
       toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
       setTimeout(() => {

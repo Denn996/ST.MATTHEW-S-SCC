@@ -132,11 +132,13 @@
 
       <!-- Leader Auth & Print Actions -->
       <div class="flex items-center space-x-2">
+        {% if user.is_staff %}
         <button onclick="openLeaderModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-marian-950 font-bold text-xs shadow-md shadow-amber-500/20 active:scale-95 transition flex items-center space-x-1.5">
           <i data-lucide="lock" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Leader Portal</span>
           <span class="sm:hidden">Leader</span>
         </button>
+        {% endif %}
 
         <button onclick="window.print()" title="Print Notice Board Schedule" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs transition border border-white/10">
           <i data-lucide="printer" class="w-4 h-4"></i>
@@ -175,10 +177,12 @@
         </div>
 
         <div class="flex items-center space-x-2">
-          <button onclick="exportAllToICS()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 transition flex items-center space-x-1.5 shadow-xs">
-            <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-amber-400"></i>
-            <span>Export to Phone (.ics)</span>
-          </button>
+          {% if user.is_staff %}
+            <button onclick="exportAllToICS()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 transition flex items-center space-x-1.5 shadow-xs">
+              <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>Export to Phone (.ics)</span>
+            </button>
+          {% endif %}
         </div>
       </div>
 
@@ -275,10 +279,13 @@
           </p>
         </div>
 
+        
+        {% if user.is_staff %}
         <button onclick="openLeaderModal('venue')" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-sm transition flex items-center space-x-1.5 active:scale-95">
           <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
           <span>Update Current Week Venues</span>
         </button>
+        {% endif %}
       </div>
 
       <!-- Rotation Visual Cards (Past, Active Current, Upcoming) -->
@@ -328,7 +335,7 @@
               </div>
               <div class="flex items-center space-x-2">
                 <i data-lucide="user-check" class="w-4 h-4 text-marian-700 shrink-0"></i>
-                <span>Animator: <strong id="activeAnimator">Sis. Clara Mutua</strong></span>
+                <span>Animator: <strong id="activeAnimator">Mercy Gacheri</strong></span>
               </div>
               <div class="flex items-center space-x-2">
                 <i data-lucide="music" class="w-4 h-4 text-amber-600 shrink-0"></i>
@@ -342,6 +349,7 @@
             </div>
           </div>
 
+          {% if user.is_staff %}
           <div class="mt-4 pt-3 border-t border-amber-200/80 flex items-center justify-between">
             <button onclick="shareActiveWednesday()" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
               <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Share Wednesday Notice
@@ -350,6 +358,7 @@
               <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Add to Calendar
             </button>
           </div>
+          {% endif %}
         </article>
 
         <!-- Upcoming Host (Next Week) -->
@@ -372,8 +381,11 @@
           </div>
           <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
             <span>Confirmed with Host</span>
+            {% if user.is_staff %}
             <button onclick="notifyHostNextWeek()" class="text-xs font-semibold text-marian-700 hover:underline">Send Alert</button>
+            {% endif %}
           </div>
+          
         </article>
 
       </div>
@@ -395,12 +407,16 @@
           </div>
         </div>
 
+        
         <div class="flex items-center space-x-2 self-stretch sm:self-auto">
+          {% if user.is_staff %}
           <button onclick="shareThursdayReminder()" class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 text-xs font-bold transition flex items-center justify-center gap-1.5">
             <i data-lucide="share" class="w-3.5 h-3.5"></i>
             <span>WhatsApp Adoration Notice</span>
           </button>
+          {% endif %}
         </div>
+        
       </div>
 
     </section>
@@ -440,15 +456,19 @@
 
             <!-- View Modes: Month / Week / Agenda -->
             <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200 text-xs font-semibold">
+              {% if user.is_staff %}
               <button id="viewBtnMonth" onclick="setCalendarView('month')" class="px-3 py-1.5 rounded-lg bg-white text-marian-950 shadow-xs transition">Month</button>
               <button id="viewBtnWeek" onclick="setCalendarView('week')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">Week</button>
               <button id="viewBtnAgenda" onclick="setCalendarView('agenda')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">Agenda</button>
+              {% endif %}
             </div>
 
+            {% if user.is_staff %}
             <button onclick="openLeaderModal('event')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-marian-950 font-bold text-xs shadow-xs transition flex items-center space-x-1">
               <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
               <span>Add Event</span>
             </button>
+            {% endif %}
           </div>
 
         </div>
@@ -581,6 +601,7 @@
           </div>
 
           <!-- Actions -->
+           {% if user.is_staff %}
           <div class="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-slate-100">
             <button onclick="sendWhatsAppPreview()" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-95 transition flex items-center justify-center space-x-2">
               <i data-lucide="share" class="w-4 h-4"></i>
@@ -591,6 +612,7 @@
               <span>Copy</span>
             </button>
           </div>
+          {% endif %}
         </article>
 
         <!-- Right: Africa's Talking SMS API Simulator -->
@@ -629,6 +651,7 @@
           </div>
 
           <!-- Actions -->
+          {% if user.is_staff %}
           <div class="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-slate-100">
             <button onclick="simulateSendSms()" class="flex-1 py-3 px-4 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-md active:scale-95 transition flex items-center justify-center space-x-2">
               <i data-lucide="send" class="w-4 h-4"></i>
@@ -639,6 +662,7 @@
               <span>Copy</span>
             </button>
           </div>
+          {% endif %}
         </article>
 
       </div>
@@ -782,15 +806,18 @@
           <input type="password" id="leaderPinInput" maxlength="4" placeholder="••••" class="w-full text-center text-xl tracking-widest font-mono p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-marian-600 focus:outline-hidden">
         </div>
 
+        {% if user.is_staff %}
         <button onclick="verifyLeaderPin()" class="w-full py-3 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-md transition">
           Verify & Unlock
         </button>
+        {% endif %}
       </div>
 
       <!-- Leader Edit Form (Hidden until verified) -->
       <div id="leaderEditPanel" class="space-y-4 hidden">
         
         <!-- Toggle: Update Venues OR Add New Event -->
+        {% if user.is_staff %}
         <div class="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-bold">
           <button id="leaderSubTabVenue" onclick="switchLeaderTab('venue')" class="flex-1 py-2 rounded-lg bg-white text-marian-950 shadow-xs transition">
             Update Host & Venues
@@ -799,8 +826,9 @@
             Add Calendar Event
           </button>
         </div>
-
+        {% endif %}
         <!-- FORM A: UPDATE ROTATING VENUE & HOST -->
+         {% if user.is_staff %}
         <form id="formUpdateVenue" onsubmit="saveLeaderVenues(event)" class="space-y-3.5 text-xs">
           <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
             <span class="font-bold text-marian-900 block text-xs uppercase tracking-wide">Wednesday Host Allocation</span>
@@ -865,18 +893,24 @@
               </div>
             </div>
           </div>
+          {% endif %}
 
-          <button type="submit" class="w-full py-3 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-md transition">
-            Save Changes to LocalStorage & Banners
-          </button>
+          {% if user.is_staff %}
+            <button type="submit" class="w-full py-3 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-md transition">
+              Save Changes to LocalStorage & Banners
+            </button>
+          {% endif %}
         </form>
 
         <!-- FORM B: ADD NEW EVENT -->
-        <form id="formAddEvent" onsubmit="saveLeaderNewEvent(event)" class="space-y-3.5 text-xs hidden">
-          <div>
-            <label class="block text-slate-600 font-semibold mb-1">Event Title</label>
-            <input type="text" id="addEventTitle" required placeholder="e.g., Saturday Choir Practice" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">
-          </div>
+        {% if user.is_staff %}
+          <form id="formAddEvent" onsubmit="saveLeaderNewEvent(event)" class="space-y-3.5 text-xs hidden">
+            <div>
+              <label class="block text-slate-600 font-semibold mb-1">Event Title</label>
+              <input type="text" id="addEventTitle" required placeholder="e.g., Saturday Choir Practice" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">
+            </div>
+          </form>
+        {% endif %}
 
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -949,7 +983,9 @@
 
   <!-- ==================== CORE JAVASCRIPT APPLICATION LOGIC ==================== -->
  <!-- ==================== CORE JAVASCRIPT APPLICATION LOGIC ==================== -->
-  <script>
+ <script>
+    const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
+
     function renderIcons() {
       if (typeof lucide !== 'undefined') {
         lucide.createIcons();
@@ -1076,7 +1112,7 @@
       currentView: 'month',
       activeFilter: 'all',
       searchQuery: '',
-      isLeaderUnlocked: false
+      isLeaderUnlocked: IS_DJANGO_ADMIN
     };
 
     // Boot App
@@ -1087,7 +1123,9 @@
       updateLiturgicalHeader();
       renderVenueCards();
       renderCalendar();
-      setReminderTemplate('wed');
+      if (IS_DJANGO_ADMIN) {
+        setReminderTemplate('wed');
+      }
       const printDateEl = document.getElementById('printDateGenerated');
       if (printDateEl) {
         printDateEl.textContent = new Date().toLocaleDateString('en-US', { dateStyle: 'full' });
@@ -1095,36 +1133,44 @@
     });
 
     function updateLiturgicalHeader() {
+      const badge = document.getElementById('currentDateBadge');
+      if (!badge) return;
       const now = new Date();
       const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-      document.getElementById('currentDateBadge').textContent = now.toLocaleDateString('en-US', options) + " • Catholic Campus Ministry";
+      badge.textContent = now.toLocaleDateString('en-US', options) + " • Catholic Campus Ministry";
     }
 
     // ==================== VENUE CARDS RENDERING ====================
-      // Updated renderVenueCards()
     function renderVenueCards() {
-      document.getElementById('activeHostName').textContent = `Host: ${appState.activeHost.name}`;
-      document.getElementById('activeHostVenue').textContent = appState.activeHost.venue;
-      document.getElementById('activeAnimator').textContent = appState.activeHost.animator;
-      document.getElementById('activeHymn').textContent = appState.activeHost.hymn;
-      document.getElementById('activeFocus').textContent = appState.activeHost.focus;
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
 
-      document.getElementById('nextHostName').textContent = `Host: ${appState.nextHost.name}`;
-      document.getElementById('nextHostVenue').textContent = appState.nextHost.venue;
-      document.getElementById('nextHostAnimator').textContent = appState.nextHost.animator || 'To be assigned';
-      document.getElementById('nextHostTheme').textContent = appState.nextHost.theme || 'Weekly Gospel Reflection';
+      setText('activeHostName', `Host: ${appState.activeHost.name}`);
+      setText('activeHostVenue', appState.activeHost.venue);
+      setText('activeAnimator', appState.activeHost.animator);
+      setText('activeHymn', appState.activeHost.hymn);
+      setText('activeFocus', appState.activeHost.focus);
 
-      document.getElementById('cdWedHost').textContent = `Host: ${appState.activeHost.name}`;
-      document.getElementById('adorationVenueName').textContent = appState.adoration.venue;
-      document.getElementById('cdThuVenue').textContent = appState.adoration.venue;
+      setText('nextHostName', `Host: ${appState.nextHost.name}`);
+      setText('nextHostVenue', appState.nextHost.venue);
+      setText('nextHostAnimator', appState.nextHost.animator || 'To be assigned');
+      setText('nextHostTheme', appState.nextHost.theme || 'Weekly Gospel Reflection');
+
+      setText('cdWedHost', `Host: ${appState.activeHost.name}`);
+      setText('adorationVenueName', appState.adoration.venue);
+      setText('cdThuVenue', appState.adoration.venue);
     }
+
     // ==================== CALENDAR RENDERING ====================
     function renderCalendar() {
       const year = appState.calendarDate.getFullYear();
       const month = appState.calendarDate.getMonth();
 
       const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-      document.getElementById('calendarCurrentMonthLabel').textContent = `${monthNames[month]} ${year}`;
+      const monthLabel = document.getElementById('calendarCurrentMonthLabel');
+      if (monthLabel) monthLabel.textContent = `${monthNames[month]} ${year}`;
 
       if (appState.currentView === 'month') {
         renderMonthGrid(year, month);
@@ -1143,6 +1189,7 @@
       ['Month', 'Week', 'Agenda'].forEach(v => {
         const btn = document.getElementById('viewBtn' + v);
         const container = document.getElementById('calendar' + v + 'Container');
+        if (!btn || !container) return;
         if (v.toLowerCase() === view) {
           btn.className = "px-3 py-1.5 rounded-lg bg-white text-marian-950 shadow-xs transition font-bold";
           container.classList.remove('hidden');
@@ -1183,10 +1230,10 @@
       return appState.events.filter(e => {
         const matchesFilter = appState.activeFilter === 'all' || e.type === appState.activeFilter;
         const q = appState.searchQuery.toLowerCase();
-        const matchesSearch = !q || 
-          e.title.toLowerCase().includes(q) || 
-          e.venue.toLowerCase().includes(q) || 
-          (e.animator && e.animator.toLowerCase().includes(q)) || 
+        const matchesSearch = !q ||
+          e.title.toLowerCase().includes(q) ||
+          e.venue.toLowerCase().includes(q) ||
+          (e.animator && e.animator.toLowerCase().includes(q)) ||
           (e.hymns && e.hymns.toLowerCase().includes(q));
         return matchesFilter && matchesSearch;
       });
@@ -1208,12 +1255,15 @@
     }
 
     function searchEvents() {
-      appState.searchQuery = document.getElementById('eventSearchInput').value;
+      const input = document.getElementById('eventSearchInput');
+      if (!input) return;
+      appState.searchQuery = input.value;
       renderCalendar();
     }
 
     function renderMonthGrid(year, month) {
       const grid = document.getElementById('calendarDaysGrid');
+      if (!grid) return;
       grid.innerHTML = '';
 
       const firstDayIndex = new Date(year, month, 1).getDay();
@@ -1237,7 +1287,7 @@
         const isToday = (today.getFullYear() === year && today.getMonth() === month && today.getDate() === day);
 
         cell.className = `min-h-[105px] p-2 rounded-2xl border transition flex flex-col justify-between ${isToday ? 'bg-amber-50/70 border-amber-400 ring-2 ring-amber-300/40' : 'bg-white border-slate-200/80 hover:border-slate-300'}`;
-        
+
         const dayEvents = eventsList.filter(e => e.date === dateStr);
 
         let eventsHtml = dayEvents.map(e => `
@@ -1272,6 +1322,7 @@
 
     function renderWeekTimeline() {
       const container = document.getElementById('calendarWeekList');
+      if (!container) return;
       container.innerHTML = '';
       const events = getFilteredEvents();
 
@@ -1314,6 +1365,7 @@
 
     function renderAgendaList() {
       const container = document.getElementById('calendarAgendaList');
+      if (!container) return;
       container.innerHTML = '';
       const events = [...getFilteredEvents()].sort((a,b) => new Date(a.date) - new Date(b.date));
 
@@ -1345,6 +1397,7 @@
 
     function renderPrintTable() {
       const tbody = document.getElementById('printTableBody');
+      if (!tbody) return;
       tbody.innerHTML = appState.events.map(e => `
         <tr class="border-b border-black">
           <td class="p-2 border-r border-black font-semibold">${e.date} (${e.time})</td>
@@ -1379,12 +1432,24 @@
     }
 
     function closeEventModal() {
-      document.getElementById('eventDetailsModal').classList.add('hidden');
+      const modal = document.getElementById('eventDetailsModal');
+      if (modal) modal.classList.add('hidden');
     }
 
-    // ==================== REMINDERS & BROADCAST GENERATOR ====================
+    // ==================== ADMIN-ONLY REMINDERS & BROADCAST GENERATOR ====================
+    function requireAdminAccess(actionName) {
+      if (!IS_DJANGO_ADMIN) {
+        showToast(`Admin privileges required to ${actionName}.`);
+        return false;
+      }
+      return true;
+    }
+
     function setReminderTemplate(type) {
-      // FIXED: Matches HTML button IDs btnRemWed, btnRemThu, btnRemFri, btnRemDues
+      const waArea = document.getElementById('whatsappPreviewArea');
+      const smsArea = document.getElementById('smsPreviewArea');
+      if (!waArea || !smsArea) return;
+
       ['Wed', 'Thu', 'Fri', 'Dues'].forEach(t => {
         const btn = document.getElementById('btnRem' + t);
         if (!btn) return;
@@ -1460,33 +1525,66 @@ Your timely contributions enable us to support welfare and organize mass animati
         smsText = `St. Matthew SCC Notice: Kindly remit your KES 400 semestral + KES 100 animation fee to Treasurer Mercy Gacheri before Dec 11. God bless you!`;
       }
 
-      document.getElementById('whatsappPreviewArea').value = waText;
-      document.getElementById('smsPreviewArea').value = smsText;
+      waArea.value = waText;
+      smsArea.value = smsText;
       updateSmsCharCount();
     }
 
     function updateSmsCharCount() {
-      const len = document.getElementById('smsPreviewArea').value.length;
+      const smsArea = document.getElementById('smsPreviewArea');
+      const counter = document.getElementById('smsCharCounter');
+      if (!smsArea || !counter) return;
+      const len = smsArea.value.length;
       const count = Math.ceil(len / 160) || 1;
-      document.getElementById('smsCharCounter').textContent = `${len} / 160 chars (${count} SMS)`;
+      counter.textContent = `${len} / 160 chars (${count} SMS)`;
     }
 
     function sendWhatsAppPreview() {
-      const text = encodeURIComponent(document.getElementById('whatsappPreviewArea').value);
+      if (!requireAdminAccess("send WhatsApp liturgical broadcasts")) return;
+      const waArea = document.getElementById('whatsappPreviewArea');
+      if (!waArea) return;
+      const text = encodeURIComponent(waArea.value);
       window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
     }
 
     function shareActiveWednesday() {
-      setReminderTemplate('wed');
-      sendWhatsAppPreview();
+      if (!requireAdminAccess("share the Wednesday notice")) return;
+      const msg =
+`*ST. MATTHEW SMALL CHRISTIAN COMMUNITY (SCC)*
+🔔 *WEDNESDAY SERVICE & FELLOWSHIP ALERT*
+
+Brothers and sisters in Christ, you are warmly invited to our weekly Jumuiya gathering:
+📅 *Date:* Wednesday
+⏰ *Time:* 7:30 PM – 9:30 PM
+📍 *Venue & Host Room:* ${appState.activeHost.venue} (Host: ${appState.activeHost.name})
+📖 *Animator:* ${appState.activeHost.animator}
+🎵 *Opening Hymn:* ${appState.activeHost.hymn}
+✝️ *Liturgical Focus:* ${appState.activeHost.focus}
+
+Please carry your Bible, Rosary, and a welcoming heart. All are welcome!`;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     function shareThursdayReminder() {
-      setReminderTemplate('thu');
-      sendWhatsAppPreview();
+      if (!requireAdminAccess("share the adoration reminder")) return;
+      const msg =
+`*ST. MATTHEW SCC • HOLY HOUR REMINDER*
+🕊️ *EUCHARISTIC ADORATION & BENEDICTION*
+
+_"Could you not keep watch with me for one hour?" (Mt 26:40)_
+
+Join the community this Thursday for a solemn hour before Jesus in the Blessed Sacrament:
+⏰ *Time:* 7:30 PM – 9:00 PM
+📍 *Sanctuary:* ${appState.adoration.venue}
+📿 *Devotions:* Divine Mercy Chaplet, silent meditation & personal petitions.
+✝️ *Sacrament:* Sacrament of Reconciliation / Confession available.
+
+Come receive spiritual renewal and peace.`;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     function notifyHostNextWeek() {
+      if (!requireAdminAccess("notify the next host")) return;
       const text = encodeURIComponent(
         `*ST. MATTHEW SCC • HOST CONFIRMATION ALERT*\n\n` +
         `Hello *${appState.nextHost.name}*,\n` +
@@ -1500,6 +1598,7 @@ Your timely contributions enable us to support welfare and organize mass animati
     }
 
     function simulateSendSms() {
+      if (!requireAdminAccess("dispatch bulk SMS alerts")) return;
       showToast("Africa's Talking API: Bulk SMS dispatched to 42 active community members!");
     }
 
@@ -1519,7 +1618,6 @@ Your timely contributions enable us to support welfare and organize mass animati
       return target;
     }
 
-    // Semestral dues deadline (already passed)
     let targetDues = new Date(2026, 10, 6, 23, 59, 59);
 
     function initCountdowns() {
@@ -1529,9 +1627,9 @@ Your timely contributions enable us to support welfare and organize mass animati
     function tickCountdowns() {
       const now = new Date();
 
-      const targetWednesday = getNextWeeklyTarget(3, 19, 30, 120); // Wednesdays 7:30 PM
-      const targetThursday  = getNextWeeklyTarget(4, 19, 30, 90);  // Thursdays 7:30 PM
-      const targetAnimation = getNextWeeklyTarget(0, 10, 30, 120); // Sundays 10:30 AM
+      const targetWednesday = getNextWeeklyTarget(3, 19, 30, 120);
+      const targetThursday  = getNextWeeklyTarget(4, 19, 30, 90);
+      const targetAnimation = getNextWeeklyTarget(0, 10, 30, 120);
 
       formatTimer(targetWednesday - now, 'timerWed', 'Wednesday fellowship ongoing!');
       formatTimer(targetThursday - now, 'timerThu', 'Adoration ongoing!');
@@ -1562,37 +1660,26 @@ Your timely contributions enable us to support welfare and organize mass animati
       }
     }
 
-    // ==================== LEADER PORTAL CONTROLS ====================
+    // ==================== ADMIN-ONLY LEADER PORTAL CONTROLS ====================
     function openLeaderModal(tab = 'venue') {
-      document.getElementById('leaderModal').classList.remove('hidden');
-      if (appState.isLeaderUnlocked) {
-        document.getElementById('leaderAuthStep').classList.add('hidden');
-        document.getElementById('leaderEditPanel').classList.remove('hidden');
-        populateLeaderForm();
-        switchLeaderTab(tab);
-      } else {
-        document.getElementById('leaderAuthStep').classList.remove('hidden');
-        document.getElementById('leaderEditPanel').classList.add('hidden');
-        document.getElementById('leaderPinInput').value = '';
-      }
+      if (!requireAdminAccess("update venues or add events")) return;
+      const modal = document.getElementById('leaderModal');
+      if (!modal) return;
+
+      modal.classList.remove('hidden');
+      const authStep = document.getElementById('leaderAuthStep');
+      const editPanel = document.getElementById('leaderEditPanel');
+      if (authStep) authStep.classList.add('hidden');
+      if (editPanel) editPanel.classList.remove('hidden');
+
+      populateLeaderForm();
+      switchLeaderTab(tab);
       renderIcons();
     }
 
     function closeLeaderModal() {
-      document.getElementById('leaderModal').classList.add('hidden');
-    }
-
-    function verifyLeaderPin() {
-      const pin = document.getElementById('leaderPinInput').value;
-      if (pin === '1234') {
-        appState.isLeaderUnlocked = true;
-        document.getElementById('leaderAuthStep').classList.add('hidden');
-        document.getElementById('leaderEditPanel').classList.remove('hidden');
-        populateLeaderForm();
-        showToast("Leader verified! Unlocked executive editing controls.");
-      } else {
-        showToast("Incorrect passkey! (Hint: use 1234)");
-      }
+      const modal = document.getElementById('leaderModal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function switchLeaderTab(tab) {
@@ -1600,6 +1687,7 @@ Your timely contributions enable us to support welfare and organize mass animati
       const eventBtn = document.getElementById('leaderSubTabEvent');
       const formVenue = document.getElementById('formUpdateVenue');
       const formEvent = document.getElementById('formAddEvent');
+      if (!venueBtn || !eventBtn || !formVenue || !formEvent) return;
 
       if (tab === 'venue') {
         venueBtn.className = "flex-1 py-2 rounded-lg bg-white text-marian-950 shadow-xs transition font-bold";
@@ -1615,7 +1703,7 @@ Your timely contributions enable us to support welfare and organize mass animati
     }
 
     function populateLeaderForm() {
-     document.getElementById('editHostName').value = appState.activeHost.name;
+      document.getElementById('editHostName').value = appState.activeHost.name;
       document.getElementById('editHostVenue').value = appState.activeHost.venue;
       document.getElementById('editAnimator').value = appState.activeHost.animator;
       document.getElementById('editHymn').value = appState.activeHost.hymn;
@@ -1629,7 +1717,9 @@ Your timely contributions enable us to support welfare and organize mass animati
     }
 
     function saveLeaderVenues(e) {
-     e.preventDefault();
+      if (e) e.preventDefault();
+      if (!requireAdminAccess("save venue updates")) return;
+
       appState.activeHost = {
         name: document.getElementById('editHostName').value,
         venue: document.getElementById('editHostVenue').value,
@@ -1656,8 +1746,11 @@ Your timely contributions enable us to support welfare and organize mass animati
       closeLeaderModal();
       showToast("Active & upcoming hosts saved and updated!");
     }
+
     function saveLeaderNewEvent(e) {
-      e.preventDefault();
+      if (e) e.preventDefault();
+      if (!requireAdminAccess("add new events")) return;
+
       const newEvent = {
         id: Date.now(),
         title: document.getElementById('addEventTitle').value,
@@ -1767,6 +1860,7 @@ END:VCALENDAR`;
 
     // ==================== UTILITY FUNCTIONS ====================
     function copyToClipboard(text, label = "Content") {
+      if (!requireAdminAccess("copy broadcast notices")) return;
       const el = document.createElement('textarea');
       el.value = text;
       document.body.appendChild(el);
@@ -1779,6 +1873,7 @@ END:VCALENDAR`;
     function showToast(msg) {
       const toast = document.getElementById('toastNotification');
       const msgElem = document.getElementById('toastMessage');
+      if (!toast || !msgElem) return;
       msgElem.textContent = msg;
       toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
       setTimeout(() => {

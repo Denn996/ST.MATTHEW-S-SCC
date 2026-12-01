@@ -173,15 +173,21 @@
             <option value="2028/2029-2" class="text-slate-900">2028/2029 Semester 2</option>
           </select>
 
+          
+          {% if user.is_staff %}
           <button onclick="openPaymentModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-marian-950 text-xs font-bold shadow-md transition flex items-center space-x-1.5 active:scale-95">
             <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
             <span>Log Payment</span>
           </button>
+          {% endif %}
 
+          
+          {% if user.is_staff %}
           <button onclick="exportContributionsCSV()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 transition flex items-center space-x-1.5">
             <i data-lucide="download" class="w-3.5 h-3.5 text-amber-300"></i>
             <span>Export CSV</span>
           </button>
+          {% endif %}
         </div>
       </div>
 
@@ -327,11 +333,14 @@
             </p>
           </div>
 
+          {% if user.is_staff %}
           <div class="flex items-center gap-2">
             <button onclick="openPaymentModal()" class="px-3.5 py-2 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-xs transition flex items-center space-x-1.5">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               <span>Record New Payment</span>
             </button>
+          </div>
+          {% endif %}
           </div>
         </div>
 
@@ -438,18 +447,26 @@
             <span class="text-[10px] uppercase font-bold text-slate-500 block">Total Members</span>
             <span class="text-base font-black text-slate-800" id="attTotalMembers">0</span>
           </div>
+          {% if user.is_staff %}
           <div>
             <span class="text-[10px] uppercase font-bold text-emerald-600 block">Present</span>
             <span class="text-base font-black text-emerald-700" id="attPresentCount">0</span>
           </div>
+          {% endif %}
+
+          {% if user.is_staff %}
           <div>
             <span class="text-[10px] uppercase font-bold text-amber-600 block">Apology</span>
             <span class="text-base font-black text-amber-700" id="attApologyCount">0</span>
           </div>
+          {% endif %}
+
+          {% if user.is_staff %}
           <div>
             <span class="text-[10px] uppercase font-bold text-rose-600 block">Absent</span>
             <span class="text-base font-black text-rose-700" id="attAbsentCount">0</span>
           </div>
+          {% endif %}
         </div>
 
         <!-- Attendance List -->
@@ -473,11 +490,14 @@
         <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
           <span class="text-xs text-slate-500">Live attendance percentage: <strong id="attRateBadge" class="text-emerald-700">0%</strong></span>
           <div class="flex items-center space-x-2">
+            {% if user.is_staff %}
             <button onclick="markAllPresent()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Mark All Present</button>
+            
             <button onclick="shareAttendanceReport()" class="px-3.5 py-1.5 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-xs transition flex items-center gap-1">
               <i data-lucide="share" class="w-3.5 h-3.5"></i>
               <span>WhatsApp Roll-Call</span>
             </button>
+            {% endif %}
           </div>
         </div>
 
@@ -790,9 +810,10 @@
   </footer>
 
   <!-- ==================== CORE JAVASCRIPT STATE & APPLICATION ENGINE ==================== -->
-  <script>
+<script>
     // Bump this version string whenever initialMembers or initialContributions are edited
     const DATA_VERSION = "v2_2026_11";
+    const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
 
     // Synchronized 34-Member Register for St. Matthew SCC
     const initialMembers = [
@@ -911,7 +932,7 @@
       localStorage.setItem('scc_data_version', DATA_VERSION);
     }
 
-    // State object
+    // State object (bound directly to Django admin status)
     let appState = {
       semester: "2026/2027-1",
       members: JSON.parse(localStorage.getItem('scc_members')) || initialMembers,
@@ -919,7 +940,7 @@
       attendance: JSON.parse(localStorage.getItem('scc_attendance_records')) || {},
       activeMainTab: 'ledger',
       memberRoleFilter: 'all',
-      isLeaderAuthenticated: localStorage.getItem('scc_leader_unlocked') === 'true'
+      isLeaderAuthenticated: IS_DJANGO_ADMIN
     };
 
     // Boot system
@@ -929,72 +950,49 @@
       updateAuthButtonState();
       recalculateFinancialMetrics();
       renderLedgerTable();
-      populateMemberSelectDropdown();
+      if (IS_DJANGO_ADMIN) {
+        populateMemberSelectDropdown();
+      }
       initAttendanceDefaults();
       renderMemberCards();
-      document.getElementById('printDateAudit').textContent = new Date().toLocaleDateString('en-US', { dateStyle: 'full' });
+      const printDateEl = document.getElementById('printDateAudit');
+      if (printDateEl) {
+        printDateEl.textContent = new Date().toLocaleDateString('en-US', { dateStyle: 'full' });
+      }
     };
 
     function updateLiturgicalBadge() {
       const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-      document.getElementById('currentDateBadge').textContent = new Date().toLocaleDateString('en-US', options) + " • St. Matthew Community Portal";
+      const badge = document.getElementById('currentDateBadge');
+      if (badge) {
+        badge.textContent = new Date().toLocaleDateString('en-US', options) + " • St. Matthew Community Portal";
+      }
     }
 
-    // ==================== AUTHENTICATION MANAGEMENT ====================
+    // ==================== AUTHENTICATION MANAGEMENT (DJANGO ADMIN BOUND) ====================
     function updateAuthButtonState() {
       const btn = document.getElementById('leaderStatusBtn');
       const icon = document.getElementById('lockIcon');
       const label = document.getElementById('lockBtnLabel');
+      if (!btn || !icon || !label) return;
 
-      if (appState.isLeaderAuthenticated) {
-        btn.className = "px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-500/20 active:scale-95 transition flex items-center space-x-1.5";
-        icon.setAttribute('data-lucide', 'unlock');
-        label.textContent = "Executive Active";
+      if (IS_DJANGO_ADMIN) {
+        btn.className = "px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs shadow-md shadow-emerald-500/20 flex items-center space-x-1.5 cursor-default";
+        icon.setAttribute('data-lucide', 'shield-check');
+        label.textContent = "Admin Active";
       } else {
-        btn.className = "px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-marian-950 font-bold text-xs shadow-md shadow-amber-500/20 active:scale-95 transition flex items-center space-x-1.5";
-        icon.setAttribute('data-lucide', 'lock');
-        label.textContent = "Leader Login";
+        btn.className = "px-3 py-2 rounded-xl bg-slate-200 text-slate-600 font-semibold text-xs flex items-center space-x-1.5 cursor-default";
+        icon.setAttribute('data-lucide', 'eye');
+        label.textContent = "Member View";
       }
       lucide.createIcons();
     }
 
-    function toggleLeaderAuthModal() {
-      if (appState.isLeaderAuthenticated) {
-        appState.isLeaderAuthenticated = false;
-        localStorage.setItem('scc_leader_unlocked', 'false');
-        updateAuthButtonState();
-        showToast("Logged out of Executive Leader Mode.");
-      } else {
-        document.getElementById('authModal').classList.remove('hidden');
-        document.getElementById('authPinInput').value = '';
-        document.getElementById('authPinInput').focus();
-      }
-    }
-
-    function closeAuthModal() {
-      document.getElementById('authModal').classList.add('hidden');
-    }
-
-    function submitLeaderPin() {
-      const pin = document.getElementById('authPinInput').value;
-      if (pin === '1234') {
-        appState.isLeaderAuthenticated = true;
-        localStorage.setItem('scc_leader_unlocked', 'true');
-        updateAuthButtonState();
-        closeAuthModal();
-        showToast("Executive privileges unlocked (Passkey 1234 verified)!");
-      } else {
-        showToast("Incorrect passkey. (Default passkey: 1234)");
-      }
-    }
-
     function requireLeaderAuth(actionName, callback) {
-      if (appState.isLeaderAuthenticated) {
+      if (IS_DJANGO_ADMIN) {
         callback();
       } else {
-        showToast(`Authentication required to ${actionName}. Please enter passkey (1234).`);
-        document.getElementById('authModal').classList.remove('hidden');
-        document.getElementById('authPinInput').value = '';
+        showToast(`Admin privileges required to ${actionName}.`);
       }
     }
 
@@ -1006,7 +1004,8 @@
       tabs.forEach(t => {
         const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
         const module = document.getElementById('module' + t.charAt(0).toUpperCase() + t.slice(1));
-        
+        if (!btn || !module) return;
+
         if (t === tab) {
           btn.className = "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-xs font-bold bg-marian-900 text-amber-300 shadow-xs transition flex items-center justify-center gap-2";
           module.classList.remove('hidden');
@@ -1079,10 +1078,13 @@
       document.getElementById('barAnimationFill').style.width = `${Math.min(animRate, 100)}%`;
 
       // Print View Sync
-      document.getElementById('printSemestralTarget').textContent = `KES ${semestralTarget.toLocaleString()}`;
-      document.getElementById('printSemestralCollected').textContent = `KES ${semestralPaid.toLocaleString()} (${semRate}%)`;
-      document.getElementById('printAnimationTarget').textContent = `KES ${animationTarget.toLocaleString()}`;
-      document.getElementById('printAnimationCollected').textContent = `KES ${animationPaid.toLocaleString()} (${animRate}%)`;
+      const pSemT = document.getElementById('printSemestralTarget');
+      if (pSemT) {
+        pSemT.textContent = `KES ${semestralTarget.toLocaleString()}`;
+        document.getElementById('printSemestralCollected').textContent = `KES ${semestralPaid.toLocaleString()} (${semRate}%)`;
+        document.getElementById('printAnimationTarget').textContent = `KES ${animationTarget.toLocaleString()}`;
+        document.getElementById('printAnimationCollected').textContent = `KES ${animationPaid.toLocaleString()} (${animRate}%)`;
+      }
     }
 
     // ==================== MODULE 1: LEDGER RENDERING & CONTROLS ====================
@@ -1126,7 +1128,10 @@
 
       filtered.forEach(c => {
         const member = appState.members.find(m => m.id === c.memberId) || { phone: "—", regNo: "—" };
-        
+        const actionCell = IS_DJANGO_ADMIN
+          ? `<button onclick="editContribution(${c.id})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] transition">Edit</button>`
+          : `<span class="text-[11px] text-slate-400 italic">View only</span>`;
+
         const tr = document.createElement('tr');
         tr.className = "hover:bg-slate-50 transition";
         tr.innerHTML = `
@@ -1143,11 +1148,7 @@
             <span class="font-mono text-slate-700 block">${c.receipt || '—'}</span>
             <span class="text-[10px] text-slate-400">${c.date || '—'}</span>
           </td>
-          <td class="p-3 text-right">
-            <button onclick="editContribution(${c.id})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] transition">
-              Edit
-            </button>
-          </td>
+          <td class="p-3 text-right">${actionCell}</td>
         `;
         tbody.appendChild(tr);
 
@@ -1174,6 +1175,7 @@
 
     function populateMemberSelectDropdown() {
       const select = document.getElementById('payMemberSelect');
+      if (!select) return;
       select.innerHTML = '';
       appState.members.forEach(m => {
         const opt = document.createElement('option');
@@ -1184,7 +1186,9 @@
     }
 
     function autoFillExpectedAmount() {
-      const cat = document.getElementById('payContributionType').value;
+      const catEl = document.getElementById('payContributionType');
+      if (!catEl) return;
+      const cat = catEl.value;
       const expectedField = document.getElementById('payExpectedAmount');
       const paidField = document.getElementById('payPaidAmount');
       if (cat === 'Semestral Dues') {
@@ -1212,7 +1216,8 @@
     }
 
     function closePaymentModal() {
-      document.getElementById('paymentModal').classList.add('hidden');
+      const modal = document.getElementById('paymentModal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function editContribution(contribId) {
@@ -1233,6 +1238,8 @@
 
     function savePaymentRecord(e) {
       e.preventDefault();
+      if (!IS_DJANGO_ADMIN) return;
+
       const memberId = parseInt(document.getElementById('payMemberSelect').value);
       const member = appState.members.find(m => m.id === memberId);
       const category = document.getElementById('payContributionType').value;
@@ -1306,14 +1313,15 @@
     }
 
     function shareTreasurerSummary() {
-      let semestralPaid = 0;
-      let animationPaid = 0;
-      appState.contributions.forEach(c => {
-        if (c.category === 'Semestral Dues') semestralPaid += c.paid;
-        if (c.category === 'Animation Levy') animationPaid += c.paid;
-      });
+      requireLeaderAuth("share the treasury statement on WhatsApp", () => {
+        let semestralPaid = 0;
+        let animationPaid = 0;
+        appState.contributions.forEach(c => {
+          if (c.category === 'Semestral Dues') semestralPaid += c.paid;
+          if (c.category === 'Animation Levy') animationPaid += c.paid;
+        });
 
-      const message = 
+        const message = 
 `*ST. MATTHEW SCC • TREASURY STATEMENT*
 🏛️ *Taita Taveta University Catholic Chaplaincy*
 📅 *Date:* ${new Date().toLocaleDateString('en-US', { dateStyle: 'medium' })}
@@ -1326,12 +1334,14 @@
 _All contributions go towards spiritual animations, liturgy materials, and member welfare._
 _Treasurer: Sis. Mercy Gacheri_`;
 
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
+      });
     }
 
     // ==================== MODULE 2: ROLL-CALL ATTENDANCE ENGINE ====================
     function initAttendanceDefaults() {
-      document.getElementById('attendanceDatePicker').value = new Date().toISOString().split('T')[0];
+      const picker = document.getElementById('attendanceDatePicker');
+      if (picker) picker.value = new Date().toISOString().split('T')[0];
     }
 
     function getAttendanceKey() {
@@ -1358,6 +1368,7 @@ _Treasurer: Sis. Mercy Gacheri_`;
 
     function renderAttendanceTable(record) {
       const tbody = document.getElementById('attendanceTableBody');
+      if (!tbody) return;
       tbody.innerHTML = '';
 
       let present = 0, apology = 0, absent = 0;
@@ -1367,6 +1378,21 @@ _Treasurer: Sis. Mercy Gacheri_`;
         if (att.status === 'Present') present++;
         else if (att.status === 'Apology') apology++;
         else absent++;
+
+        const statusControls = IS_DJANGO_ADMIN
+          ? `<div class="inline-flex rounded-xl p-1 bg-slate-100 border border-slate-200 text-xs font-semibold">
+               <button onclick="setMemberAttendance(${m.id}, 'Present')" class="px-2.5 py-1 rounded-lg transition ${att.status === 'Present' ? 'bg-emerald-600 text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'}">Present</button>
+               <button onclick="setMemberAttendance(${m.id}, 'Apology')" class="px-2.5 py-1 rounded-lg transition ${att.status === 'Apology' ? 'bg-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'}">Apology</button>
+               <button onclick="setMemberAttendance(${m.id}, 'Absent')" class="px-2.5 py-1 rounded-lg transition ${att.status === 'Absent' ? 'bg-rose-600 text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'}">Absent</button>
+             </div>`
+          : `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${
+               att.status === 'Present' ? 'bg-emerald-100 text-emerald-800' :
+               att.status === 'Apology' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
+             }">${att.status}</span>`;
+
+        const remarkField = IS_DJANGO_ADMIN
+          ? `<input type="text" onchange="updateAttendanceRemark(${m.id}, this.value)" value="${att.remarks || ''}" placeholder="Note..." class="w-full text-xs p-1.5 rounded-lg border border-slate-200 bg-white">`
+          : `<span class="text-xs text-slate-500">${att.remarks || '—'}</span>`;
 
         const tr = document.createElement('tr');
         tr.className = "hover:bg-slate-50 transition";
@@ -1380,16 +1406,8 @@ _Treasurer: Sis. Mercy Gacheri_`;
             <span>${m.year}</span>
             <span class="block text-[11px] text-slate-400">${m.phone || 'No Phone'}</span>
           </td>
-          <td class="p-3 text-center">
-            <div class="inline-flex rounded-xl p-1 bg-slate-100 border border-slate-200 text-xs font-semibold">
-              <button onclick="setMemberAttendance(${m.id}, 'Present')" class="px-2.5 py-1 rounded-lg transition ${att.status === 'Present' ? 'bg-emerald-600 text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'}">Present</button>
-              <button onclick="setMemberAttendance(${m.id}, 'Apology')" class="px-2.5 py-1 rounded-lg transition ${att.status === 'Apology' ? 'bg-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'}">Apology</button>
-              <button onclick="setMemberAttendance(${m.id}, 'Absent')" class="px-2.5 py-1 rounded-lg transition ${att.status === 'Absent' ? 'bg-rose-600 text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'}">Absent</button>
-            </div>
-          </td>
-          <td class="p-3">
-            <input type="text" onchange="updateAttendanceRemark(${m.id}, this.value)" value="${att.remarks || ''}" placeholder="Note..." class="w-full text-xs p-1.5 rounded-lg border border-slate-200 bg-white">
-          </td>
+          <td class="p-3 text-center">${statusControls}</td>
+          <td class="p-3">${remarkField}</td>
         `;
         tbody.appendChild(tr);
       });
@@ -1439,23 +1457,24 @@ _Treasurer: Sis. Mercy Gacheri_`;
     }
 
     function shareAttendanceReport() {
-      const date = document.getElementById('attendanceDatePicker').value;
-      const type = document.getElementById('attendanceServiceType').value;
-      const key = getAttendanceKey();
-      const rec = appState.attendance[key] || {};
+      requireLeaderAuth("send the WhatsApp roll-call report", () => {
+        const date = document.getElementById('attendanceDatePicker').value;
+        const type = document.getElementById('attendanceServiceType').value;
+        const key = getAttendanceKey();
+        const rec = appState.attendance[key] || {};
 
-      let presentList = [];
-      let apologyList = [];
-      let absentList = [];
+        let presentList = [];
+        let apologyList = [];
+        let absentList = [];
 
-      appState.members.forEach(m => {
-        const att = rec[m.id] || { status: 'Present' };
-        if (att.status === 'Present') presentList.push(m.name);
-        else if (att.status === 'Apology') apologyList.push(`${m.name} (${att.remarks || 'Apology'})`);
-        else absentList.push(m.name);
-      });
+        appState.members.forEach(m => {
+          const att = rec[m.id] || { status: 'Present' };
+          if (att.status === 'Present') presentList.push(m.name);
+          else if (att.status === 'Apology') apologyList.push(`${m.name} (${att.remarks || 'Apology'})`);
+          else absentList.push(m.name);
+        });
 
-      const message = 
+        const message = 
 `*ST. MATTHEW SCC • SERVICE ATTENDANCE REGISTER*
 📅 *Date:* ${date}
 ⛪ *Service:* ${type}
@@ -1471,7 +1490,8 @@ ${absentList.map(n => "• " + n).join("\n") || "None"}
 
 _Secretary Register • St. Matthew Community_`;
 
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
+      });
     }
 
     // ==================== MODULE 3: MEMBER DIRECTORY & REGISTRATION ====================
@@ -1479,6 +1499,7 @@ _Secretary Register • St. Matthew Community_`;
       appState.memberRoleFilter = role;
       ['All', 'Leader', 'General'].forEach(r => {
         const btn = document.getElementById('roleFilter' + r);
+        if (!btn) return;
         if (r.toLowerCase() === role) {
           btn.className = "px-3 py-1.5 rounded-xl text-xs font-bold bg-marian-900 text-white";
         } else {
@@ -1490,6 +1511,7 @@ _Secretary Register • St. Matthew Community_`;
 
     function renderMemberCards() {
       const grid = document.getElementById('memberCardsGrid');
+      if (!grid) return;
       const search = document.getElementById('memberSearchInput').value.toLowerCase();
       grid.innerHTML = '';
 
@@ -1580,11 +1602,14 @@ _Secretary Register • St. Matthew Community_`;
     }
 
     function closeMemberModal() {
-      document.getElementById('memberModal').classList.add('hidden');
+      const modal = document.getElementById('memberModal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function saveNewMember(e) {
       e.preventDefault();
+      if (!IS_DJANGO_ADMIN) return;
+
       const name = document.getElementById('newMemberName').value;
       const phone = document.getElementById('newMemberPhone').value;
       const regNo = document.getElementById('newMemberReg').value;
@@ -1650,7 +1675,8 @@ _Secretary Register • St. Matthew Community_`;
 
     function switchSemester(val) {
       appState.semester = val;
-      document.getElementById('printSemesterAudit').textContent = val;
+      const printSem = document.getElementById('printSemesterAudit');
+      if (printSem) printSem.textContent = val;
       showToast(`Loaded records for ${val}`);
     }
 
@@ -1658,6 +1684,7 @@ _Secretary Register • St. Matthew Community_`;
     function showToast(msg) {
       const toast = document.getElementById('toastNotification');
       const msgElem = document.getElementById('toastMessage');
+      if (!toast || !msgElem) return;
       msgElem.textContent = msg;
       toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
       setTimeout(() => {

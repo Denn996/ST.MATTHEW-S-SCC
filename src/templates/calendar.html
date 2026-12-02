@@ -276,10 +276,12 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {% if user.is_staff %}
           <button onclick="openHistoryModal()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-marian-900 border border-slate-200 font-semibold text-xs shadow-2xs transition flex items-center space-x-1.5">
             <i data-lucide="history" class="w-3.5 h-3.5 text-slate-600"></i>
             <span>Previous Hosts (<span id="prevHistoryCount">1</span>)</span>
           </button>
+          {% endif %}
 
           {% if user.is_staff %}
           <button onclick="openLeaderModal('venue')" class="px-3.5 py-2 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-sm transition flex items-center space-x-1.5 active:scale-95">

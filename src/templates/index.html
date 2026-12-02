@@ -256,11 +256,6 @@
           </div>
           <p class="text-xs sm:text-sm text-slate-500">Official meeting locations and guidelines updated weekly by the executive committee.</p>
         </div>
-        {% if user.is_staff %}
-        <button onclick="openVenueModal()" class="self-start sm:self-auto text-xs font-semibold text-marian-700 hover:text-marian-900 flex items-center gap-1.5 underline underline-offset-4">
-          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Edit Weekly Venues
-        </button>
-        {% endif %}
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -311,9 +306,15 @@
                   <i data-lucide="book-open" class="w-4 h-4"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">Wednesday Scripture ({{ wednesday_reading.date|date:"M j" }})</span>
+                  <span id="cardWedDateLabel" class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">
+                    Wednesday Scripture ({{ wednesday_reading.date|date:"M j" }})
+                  </span>
                   <p id="cardWedScripture" class="text-xs font-semibold text-marian-900">
-                    1st: {{ wednesday_reading.first_reading_ref }} • Gospel: {{ wednesday_reading.gospel_ref }}
+                    {% if wednesday_reading.first_reading_ref != "Check Catholic Lectionary" %}
+                      1st: {{ wednesday_reading.first_reading_ref }} • Gospel: {{ wednesday_reading.gospel_ref }}
+                    {% else %}
+                      Loading Wednesday Lectionary readings...
+                    {% endif %}
                   </p>
                 </div>
               </div>
@@ -387,9 +388,15 @@
                   <i data-lucide="book-open" class="w-4 h-4"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">Thursday Gospel ({{ thursday_reading.date|date:"M j" }})</span>
+                  <span id="cardThuDateLabel" class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">
+                    Thursday Gospel ({{ thursday_reading.date|date:"M j" }})
+                  </span>
                   <p id="cardThuScripture" class="text-xs font-semibold text-amber-900">
-                    {{ thursday_reading.gospel_ref }} ({{ thursday_reading.liturgical_title }})
+                    {% if thursday_reading.gospel_ref != "Gospel of the Day" %}
+                      {{ thursday_reading.gospel_ref }} ({{ thursday_reading.liturgical_title }})
+                    {% else %}
+                      Loading Thursday Lectionary readings...
+                    {% endif %}
                   </p>
                 </div>
               </div>
@@ -1029,6 +1036,50 @@
       }
     };
 
+    function getLocalYYYYMMDD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}${m}${d}`;
+    }
+
+    // Align LIVE_READINGS dates to the visitor's local calendar (Today, Wednesday, Thursday, Sunday)
+    function syncLiturgicalDates() {
+      const now = new Date();
+      const getUpcoming = (targetDow) => {
+        const diff = (targetDow - now.getDay() + 7) % 7;
+        const dt = new Date(now);
+        dt.setDate(now.getDate() + diff);
+        return dt;
+      };
+
+      const map = {
+        today: now,
+        wednesday: getUpcoming(3), // Wednesday
+        thursday: getUpcoming(4),  // Thursday
+        sunday: getUpcoming(0),    // Sunday
+      };
+
+      Object.entries(map).forEach(([key, dt]) => {
+        if (LIVE_READINGS[key]) {
+          LIVE_READINGS[key].apiDate = getLocalYYYYMMDD(dt);
+          LIVE_READINGS[key].dateLabel = dt.toLocaleDateString('en-US', {
+            weekday: 'long',
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          });
+        }
+      });
+
+      const wedShort = map.wednesday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const thuShort = map.thursday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const wedLabelEl = document.getElementById('cardWedDateLabel');
+      const thuLabelEl = document.getElementById('cardThuDateLabel');
+      if (wedLabelEl) wedLabelEl.textContent = `Wednesday Scripture (${wedShort})`;
+      if (thuLabelEl) thuLabelEl.textContent = `Thursday Gospel (${thuShort})`;
+    }
+
     // Strip HTML tags returned by Universalis so text renders cleanly inside whitespace-pre-line blocks
     function cleanScriptureHtml(rawHtml) {
       if (!rawHtml) return "";
@@ -1111,7 +1162,7 @@
         };
 
         const script = document.createElement('script');
-        script.src = `https://universalis.com/Africa/Kenya/${entry.apiDate}/jsonpmass.js`;
+        script.src = `https://universalis.com/Africa/${entry.apiDate}/jsonpmass.js`;
         script.async = true;
         script.onerror = function () {
           fetchNextDay();
@@ -1296,7 +1347,10 @@
       if (elWedTime) elWedTime.textContent = sccState.wednesday.time;
       if (elHeroWedTime) elHeroWedTime.textContent = sccState.wednesday.time;
       if (elWedNotes) {
-        elWedNotes.textContent = `Animation by ${sccState.wednesday.animator}. Gospel reflection on ${sccState.readings.wednesday.gospelRef}. ${sccState.wednesday.notes}`;
+        const gospelText = sccState.readings.wednesday.gospelRef && sccState.readings.wednesday.gospelRef !== "Gospel of the Day"
+          ? ` Gospel reflection on ${sccState.readings.wednesday.gospelRef}.`
+          : "";
+        elWedNotes.textContent = `Animation by ${sccState.wednesday.animator}.${gospelText} ${sccState.wednesday.notes}`;
       }
 
       const elThuVenue = document.getElementById('cardThuVenue');
@@ -1311,6 +1365,7 @@
     // Initialize application on page load
     window.onload = function() {
       lucide.createIcons();
+      syncLiturgicalDates();
       loadSavedVenues();
       applyVenueStateToUI();
       hydrateLiveReadingsFromUniversalis();

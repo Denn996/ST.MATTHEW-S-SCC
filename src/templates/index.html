@@ -256,6 +256,11 @@
           </div>
           <p class="text-xs sm:text-sm text-slate-500">Official meeting locations and guidelines updated weekly by the executive committee.</p>
         </div>
+        {% if user.is_staff %}
+        <button onclick="openVenueModal()" class="self-start sm:self-auto text-xs font-semibold text-marian-700 hover:text-marian-900 flex items-center gap-1.5 underline underline-offset-4">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Rotate / Update Weekly Host
+        </button>
+        {% endif %}
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -424,6 +429,33 @@
           {% endif %}
         </article>
 
+      </div>
+
+      <!-- PREVIOUS HOSTS ROTATION LOG -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center space-x-2.5">
+            <span class="p-1.5 rounded-lg bg-slate-100 text-slate-700">
+              <i data-lucide="history" class="w-4 h-4"></i>
+            </span>
+            <div>
+              <h3 class="text-sm font-bold font-cinzel text-marian-900">Previous Hosts &amp; Venue Rotation History</h3>
+              <p class="text-[11px] text-slate-500">Outgoing hosts automatically move here whenever a new Wednesday host is updated</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="previousHostsCount" class="text-[11px] font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
+              0 Archived
+            </span>
+            <a href="{% url 'calendar' %}" class="text-[11px] font-semibold text-marian-700 hover:underline">
+              View Full Calendar &rarr;
+            </a>
+          </div>
+        </div>
+
+        <div id="previousHostsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- Populated automatically when a new host replaces the current host -->
+        </div>
       </div>
     </section>
 
@@ -890,8 +922,8 @@
       
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
-          <h3 class="text-lg font-bold font-cinzel text-marian-900">Leader Venue & Alert Editor</h3>
-          <p class="text-xs text-slate-500">Update this week's locations live in the database</p>
+          <h3 class="text-lg font-bold font-cinzel text-marian-900">Leader Venue &amp; Host Rotation</h3>
+          <p class="text-xs text-slate-500">Assigning a new host automatically archives the outgoing host</p>
         </div>
         <button onclick="closeVenueModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -903,10 +935,10 @@
         
         <!-- Wednesday Config -->
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-          <span class="font-bold text-marian-900 block text-sm">Wednesday SCC Service</span>
+          <span class="font-bold text-marian-900 block text-sm">New Wednesday SCC Host &amp; Venue</span>
           
           <div>
-            <label class="block text-slate-600 font-semibold mb-1">Venue & Host Room</label>
+            <label class="block text-slate-600 font-semibold mb-1">Venue &amp; Host Room</label>
             <input type="text" name="wed_venue" id="inputWedVenue" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white focus:ring-2 focus:ring-marian-600">
           </div>
 
@@ -942,7 +974,7 @@
             Cancel
           </button>
           <button type="submit" class="px-5 py-2.5 rounded-xl bg-marian-900 hover:bg-marian-800 text-amber-300 font-bold transition shadow-sm">
-            Save & Update Banners
+            Rotate Host &amp; Save
           </button>
         </div>
 
@@ -1274,6 +1306,102 @@
       }
     };
 
+    // ==================== HOST ROTATION & ARCHIVE LOGIC ====================
+    function getPreviousHosts() {
+      try {
+        return JSON.parse(localStorage.getItem('scc_previous_hosts')) || [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function archiveCurrentHostBeforeUpdate(newVenueAndHost, newAnimator, newTime) {
+      const currentVenue = sccState.wednesday.venue;
+      const currentAnimator = sccState.wednesday.animator;
+      const currentTime = sccState.wednesday.time;
+
+      if (!currentVenue || currentVenue.trim() === newVenueAndHost.trim()) {
+        return;
+      }
+
+      const history = getPreviousHosts();
+      history.unshift({
+        venue: currentVenue,
+        animator: currentAnimator,
+        time: currentTime,
+        archivedAt: new Date().toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        })
+      });
+
+      localStorage.setItem('scc_previous_hosts', JSON.stringify(history.slice(0, 12)));
+    }
+
+    function renderPreviousHosts() {
+      const container = document.getElementById('previousHostsContainer');
+      const countBadge = document.getElementById('previousHostsCount');
+      if (!container) return;
+
+      const history = getPreviousHosts();
+      if (countBadge) {
+        countBadge.textContent = `${history.length} Archived`;
+      }
+
+      if (history.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full text-xs text-slate-400 bg-slate-50 rounded-2xl p-4 border border-dashed border-slate-200 text-center">
+            No previous hosts archived yet. Updating the weekly host will automatically move the outgoing host here.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = history.map((item, idx) => `
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <span>Rotation #${history.length - idx}</span>
+              <span>Ended ${item.archivedAt}</span>
+            </div>
+            <p class="text-xs font-bold text-slate-800">${item.venue}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Animator: ${item.animator} • ${item.time}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function attachVenueRotationHandler() {
+      const venueForm = document.getElementById('venueEditForm');
+      if (!venueForm) return;
+
+      venueForm.addEventListener('submit', function () {
+        const newWedVenue = document.getElementById('inputWedVenue').value.trim();
+        const newWedTime = document.getElementById('inputWedTime').value.trim();
+        const newWedAnimator = document.getElementById('inputWedAnimator').value.trim();
+        const newThuVenue = document.getElementById('inputThuVenue').value.trim();
+        const newThuTime = document.getElementById('inputThuTime').value.trim();
+
+        // 1. Move outgoing Wednesday host into Previous Hosts history
+        archiveCurrentHostBeforeUpdate(newWedVenue, newWedAnimator, newWedTime);
+
+        // 2. Save new active Wednesday host (synced with calendar.html)
+        localStorage.setItem('scc_active_host', JSON.stringify({
+          venue: newWedVenue,
+          name: newWedAnimator,
+          animator: newWedAnimator,
+          time: newWedTime
+        }));
+
+        // 3. Save Thursday Adoration venue
+        localStorage.setItem('scc_adoration', JSON.stringify({
+          venue: newThuVenue,
+          time: newThuTime
+        }));
+      });
+    }
+
     // Switch between Today, Wednesday, Thursday, and Sunday Catholic Lectionary readings
     function switchReadingDay(dayKey) {
       activeReadingTabKey = dayKey;
@@ -1324,15 +1452,17 @@
       const savedHost = JSON.parse(localStorage.getItem('scc_active_host'));
       const savedAdoration = JSON.parse(localStorage.getItem('scc_adoration'));
 
-      if (savedHost) {
-        sccState.wednesday.venue = `${savedHost.venue} (Host: ${savedHost.name})`;
-        sccState.wednesday.animator = savedHost.animator;
-        if (savedHost.focus) {
-          sccState.wednesday.notes = savedHost.focus;
-        }
+      if (savedHost && savedHost.venue) {
+        sccState.wednesday.venue = savedHost.venue.includes('(Host:')
+          ? savedHost.venue
+          : `${savedHost.venue} (Host: ${savedHost.name})`;
+        sccState.wednesday.animator = savedHost.animator || sccState.wednesday.animator;
+        if (savedHost.time) sccState.wednesday.time = savedHost.time;
+        if (savedHost.focus) sccState.wednesday.notes = savedHost.focus;
       }
       if (savedAdoration && savedAdoration.venue) {
         sccState.thursday.venue = savedAdoration.venue;
+        if (savedAdoration.time) sccState.thursday.time = savedAdoration.time;
       }
     }
 
@@ -1368,6 +1498,8 @@
       syncLiturgicalDates();
       loadSavedVenues();
       applyVenueStateToUI();
+      renderPreviousHosts();
+      attachVenueRotationHandler();
       hydrateLiveReadingsFromUniversalis();
       renderMemberTable(sccState.demoMembers);
       selectTodayMystery();

@@ -15,9 +15,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-  
-  
-
   <script>
     tailwind.config = {
       theme: {
@@ -116,7 +113,6 @@
         <div>
           <div class="flex items-center space-x-2">
             <span class="font-cinzel font-bold text-base sm:text-lg tracking-wide text-white group-hover:text-amber-300 transition">St. Matthew SCC</span>
-            
           </div>
           <p class="text-[11px] text-slate-300 font-light">Calendar, Venues & Liturgical Reminders</p>
         </div>
@@ -279,38 +275,44 @@
           </p>
         </div>
 
-        
-        {% if user.is_staff %}
-        <button onclick="openLeaderModal('venue')" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-sm transition flex items-center space-x-1.5 active:scale-95">
-          <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-          <span>Update Current Week Venues</span>
-        </button>
-        {% endif %}
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button onclick="openHistoryModal()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-marian-900 border border-slate-200 font-semibold text-xs shadow-2xs transition flex items-center space-x-1.5">
+            <i data-lucide="history" class="w-3.5 h-3.5 text-slate-600"></i>
+            <span>Previous Hosts (<span id="prevHistoryCount">1</span>)</span>
+          </button>
+
+          {% if user.is_staff %}
+          <button onclick="openLeaderModal('venue')" class="px-3.5 py-2 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-sm transition flex items-center space-x-1.5 active:scale-95">
+            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+            <span>Update Current Week Venues</span>
+          </button>
+          {% endif %}
+        </div>
       </div>
 
       <!-- Rotation Visual Cards (Past, Active Current, Upcoming) -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
         
-        <!-- Previous Host (Completed) -->
-        <article class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs opacity-85 flex flex-col justify-between">
+        <!-- Previous Host (Automatically Updated on Rotation) -->
+        <article class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs opacity-90 flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-3">
               <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Previous Week</span>
-              <span class="text-xs text-slate-400">Completed</span>
+              <span id="prevHostDate" class="text-xs text-slate-400">Completed</span>
             </div>
-            <h3 class="font-bold text-sm text-slate-900">Host: Mary Kyale</h3>
+            <h3 id="prevHostName" class="font-bold text-sm text-slate-900">Host: Mary Kyale</h3>
             <p class="text-xs text-slate-600 mt-1 flex items-center gap-1.5">
               <i data-lucide="building" class="w-3.5 h-3.5 text-slate-400"></i>
-              <span>Demfas Hostels, Room A6</span>
+              <span id="prevHostVenue">Demfas Hostels, Room A6</span>
             </p>
             <div class="mt-3 p-3 bg-slate-50 rounded-xl text-xs text-slate-600 space-y-1">
-              <p><strong>Reflection:</strong> St. Matthew 5: The Feast of the christ the king.</p>
-              <p><strong>Attendance:</strong> 13 members present</p>
+              <p><strong>Reflection:</strong> <span id="prevHostFocus">St. Matthew 5: The Feast of Christ the King.</span></p>
+              <p id="prevHostExtra"><strong>Status:</strong> Archived automatically upon host rotation</p>
             </div>
           </div>
           <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
-            <span>Animator: Bro. Dennis Njoroge</span>
-            <span class="text-emerald-600 font-semibold">✓ Archived</span>
+            <span id="prevHostAnimator">Animator: Bro. Dennis Njoroge</span>
+            <button onclick="openHistoryModal()" class="text-emerald-600 font-semibold hover:underline">✓ View All Past</button>
           </div>
         </article>
 
@@ -362,7 +364,6 @@
         </article>
 
         <!-- Upcoming Host (Next Week) -->
-       <!-- Upcoming Host (Next Week) -->
         <article class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-3">
@@ -379,13 +380,16 @@
               <p><strong>Animator:</strong> <span id="nextHostAnimator">Sis. Faith Achieng</span></p>
             </div>
           </div>
-          <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Confirmed with Host</span>
+          <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between gap-2">
             {% if user.is_staff %}
+            <button onclick="promoteNextHostToActive()" class="px-2.5 py-1 rounded-lg bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold transition">
+              Promote to Active &rarr;
+            </button>
             <button onclick="notifyHostNextWeek()" class="text-xs font-semibold text-marian-700 hover:underline">Send Alert</button>
+            {% else %}
+            <span>Confirmed with Host</span>
             {% endif %}
           </div>
-          
         </article>
 
       </div>
@@ -407,7 +411,6 @@
           </div>
         </div>
 
-        
         <div class="flex items-center space-x-2 self-stretch sm:self-auto">
           {% if user.is_staff %}
           <button onclick="shareThursdayReminder()" class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 text-xs font-bold transition flex items-center justify-center gap-1.5">
@@ -416,7 +419,6 @@
           </button>
           {% endif %}
         </div>
-        
       </div>
 
     </section>
@@ -671,6 +673,25 @@
 
   </main>
 
+  <!-- ==================== PREVIOUS HOSTS ARCHIVE MODAL ==================== -->
+  <div id="historyModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-lg font-bold font-cinzel text-marian-900">Previous Hosts &amp; Venue History</h3>
+          <p class="text-xs text-slate-500">Complete log of rotated Wednesday SCC hosts and venues</p>
+        </div>
+        <button onclick="closeHistoryModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="historyModalList" class="space-y-3">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== PRINT AREA FOR NOTICE BOARDS ==================== -->
   <div id="printArea" class="hidden p-8 max-w-4xl mx-auto">
     <div class="text-center border-b-2 border-black pb-4 mb-6">
@@ -785,7 +806,7 @@
             </span>
             <h3 class="text-lg font-bold font-cinzel text-marian-900">Leader Management Portal</h3>
           </div>
-          <p class="text-xs text-slate-500">Authorized executive committee changes</p>
+          <p class="text-xs text-slate-500">Updating a new active host automatically archives the outgoing host</p>
         </div>
         <button onclick="closeLeaderModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -827,11 +848,12 @@
           </button>
         </div>
         {% endif %}
+
         <!-- FORM A: UPDATE ROTATING VENUE & HOST -->
-         {% if user.is_staff %}
+        {% if user.is_staff %}
         <form id="formUpdateVenue" onsubmit="saveLeaderVenues(event)" class="space-y-3.5 text-xs">
           <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-            <span class="font-bold text-marian-900 block text-xs uppercase tracking-wide">Wednesday Host Allocation</span>
+            <span class="font-bold text-marian-900 block text-xs uppercase tracking-wide">Wednesday Host Allocation (New Active Host)</span>
             
             <div>
               <label class="block text-slate-600 font-semibold mb-1">Host Member Name</label>
@@ -868,6 +890,7 @@
               <input type="text" id="editAdorationVenue" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">
             </div>
           </div>
+
           <div class="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200/80 space-y-2.5">
             <span class="font-bold text-marian-900 block text-xs uppercase tracking-wide">Next Week Host Allocation (Next In Line)</span>
             
@@ -893,24 +916,18 @@
               </div>
             </div>
           </div>
-          {% endif %}
 
-          {% if user.is_staff %}
-            <button type="submit" class="w-full py-3 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-md transition">
-              Save Changes to LocalStorage & Banners
-            </button>
-          {% endif %}
+          <button type="submit" class="w-full py-3 rounded-xl bg-marian-900 hover:bg-marian-850 text-amber-300 font-bold text-xs shadow-md transition">
+            Save & Rotate Outgoing Host to Previous
+          </button>
         </form>
 
         <!-- FORM B: ADD NEW EVENT -->
-        {% if user.is_staff %}
-          <form id="formAddEvent" onsubmit="saveLeaderNewEvent(event)" class="space-y-3.5 text-xs hidden">
-            <div>
-              <label class="block text-slate-600 font-semibold mb-1">Event Title</label>
-              <input type="text" id="addEventTitle" required placeholder="e.g., Saturday Choir Practice" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">
-            </div>
-          </form>
-        {% endif %}
+        <form id="formAddEvent" onsubmit="saveLeaderNewEvent(event)" class="space-y-3.5 text-xs hidden">
+          <div>
+            <label class="block text-slate-600 font-semibold mb-1">Event Title</label>
+            <input type="text" id="addEventTitle" required placeholder="e.g., Saturday Choir Practice" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">
+          </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -954,6 +971,7 @@
             Add to Live Calendar
           </button>
         </form>
+        {% endif %}
 
       </div>
 
@@ -982,8 +1000,7 @@
   </footer>
 
   <!-- ==================== CORE JAVASCRIPT APPLICATION LOGIC ==================== -->
- <!-- ==================== CORE JAVASCRIPT APPLICATION LOGIC ==================== -->
- <script>
+  <script>
     const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
 
     function renderIcons() {
@@ -994,6 +1011,15 @@
 
     // Initial Dataset and State
     const defaultData = {
+      previousHosts: [
+        {
+          name: "Mary Kyale",
+          venue: "Demfas Hostels, Room A6",
+          animator: "Bro. Dennis Njoroge",
+          focus: "St. Matthew 5: The Feast of Christ the King.",
+          archivedAt: "Completed"
+        }
+      ],
       activeHost: {
         name: "Bro. Dennis Gitau",
         venue: "Block A, Room 14",
@@ -1104,6 +1130,7 @@
 
     // Load from LocalStorage or initialize
     let appState = {
+      previousHosts: JSON.parse(localStorage.getItem('scc_previous_hosts')) || defaultData.previousHosts,
       activeHost: JSON.parse(localStorage.getItem('scc_active_host')) || defaultData.activeHost,
       nextHost: JSON.parse(localStorage.getItem('scc_next_host')) || defaultData.nextHost,
       adoration: JSON.parse(localStorage.getItem('scc_adoration')) || defaultData.adoration,
@@ -1140,27 +1167,134 @@
       badge.textContent = now.toLocaleDateString('en-US', options) + " • Catholic Campus Ministry";
     }
 
-    // ==================== VENUE CARDS RENDERING ====================
+    // ==================== VENUE CARDS & HOST ROTATION RENDERING ====================
     function renderVenueCards() {
       const setText = (id, val) => {
         const el = document.getElementById(id);
         if (el) el.textContent = val;
       };
 
-      setText('activeHostName', `Host: ${appState.activeHost.name}`);
+      // Render Previous Host Card (most recently archived host)
+      const latestPrev = appState.previousHosts && appState.previousHosts.length > 0
+        ? appState.previousHosts[0]
+        : defaultData.previousHosts[0];
+
+      const cleanPrevName = latestPrev.name
+        ? (latestPrev.name.startsWith('Host:') ? latestPrev.name : `Host: ${latestPrev.name}`)
+        : 'Host: Previous Host';
+
+      setText('prevHostName', cleanPrevName);
+      setText('prevHostVenue', latestPrev.venue || 'Completed Venue');
+      setText('prevHostFocus', latestPrev.focus || 'Weekly SCC Fellowship & Gospel Reflection');
+      setText('prevHostAnimator', `Animator: ${latestPrev.animator || 'SCC Animator'}`);
+      setText('prevHostDate', latestPrev.archivedAt || 'Completed');
+      setText('prevHistoryCount', String(appState.previousHosts.length));
+
+      // Render Current Active Host
+      const activeName = appState.activeHost.name || 'Bro. Dennis Gitau';
+      setText('activeHostName', activeName.startsWith('Host:') ? activeName : `Host: ${activeName}`);
       setText('activeHostVenue', appState.activeHost.venue);
       setText('activeAnimator', appState.activeHost.animator);
-      setText('activeHymn', appState.activeHost.hymn);
-      setText('activeFocus', appState.activeHost.focus);
+      setText('activeHymn', appState.activeHost.hymn || 'Bwana Ni Mchungaji / Amazing Grace');
+      setText('activeFocus', appState.activeHost.focus || 'Weekly Gospel Reflection & Fellowship');
 
-      setText('nextHostName', `Host: ${appState.nextHost.name}`);
+      // Render Upcoming Next Host
+      const nextName = appState.nextHost.name || 'Bro. John Otieno';
+      setText('nextHostName', nextName.startsWith('Host:') ? nextName : `Host: ${nextName}`);
       setText('nextHostVenue', appState.nextHost.venue);
       setText('nextHostAnimator', appState.nextHost.animator || 'To be assigned');
       setText('nextHostTheme', appState.nextHost.theme || 'Weekly Gospel Reflection');
 
-      setText('cdWedHost', `Host: ${appState.activeHost.name}`);
+      // Render Hero Countdowns & Thursday Adoration
+      setText('cdWedHost', `Host: ${activeName}`);
       setText('adorationVenueName', appState.adoration.venue);
       setText('cdThuVenue', appState.adoration.venue);
+    }
+
+    function archiveCurrentHost(outgoingHost) {
+      if (!outgoingHost || !outgoingHost.venue) return;
+      const archivedEntry = {
+        name: outgoingHost.name || 'SCC Host',
+        venue: outgoingHost.venue,
+        animator: outgoingHost.animator || 'SCC Animator',
+        focus: outgoingHost.focus || 'Weekly SCC Fellowship & Scripture Reflection',
+        time: outgoingHost.time || '7:30 PM – 9:30 PM',
+        archivedAt: new Date().toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        })
+      };
+      appState.previousHosts.unshift(archivedEntry);
+      appState.previousHosts = appState.previousHosts.slice(0, 15);
+      localStorage.setItem('scc_previous_hosts', JSON.stringify(appState.previousHosts));
+    }
+
+    // One-click rotation: moves Active -> Previous, Next -> Active
+    function promoteNextHostToActive() {
+      if (!requireAdminAccess("rotate weekly hosts")) return;
+
+      // 1. Archive current active host into Previous Hosts
+      archiveCurrentHost(appState.activeHost);
+
+      // 2. Promote Next In Line to Active Host
+      appState.activeHost = {
+        name: appState.nextHost.name,
+        venue: appState.nextHost.venue,
+        animator: appState.nextHost.animator || 'To be assigned',
+        hymn: appState.activeHost.hymn || 'Bwana Ni Mchungaji / Amazing Grace',
+        focus: appState.nextHost.theme || 'Weekly Gospel Reflection & Fellowship'
+      };
+
+      // 3. Reset Next In Line placeholder for admin to assign
+      appState.nextHost = {
+        name: "To Be Assigned",
+        venue: "Click 'Update Current Week Venues' to set next host",
+        animator: "TBA",
+        theme: "Upcoming Sunday Gospel"
+      };
+
+      localStorage.setItem('scc_active_host', JSON.stringify(appState.activeHost));
+      localStorage.setItem('scc_next_host', JSON.stringify(appState.nextHost));
+
+      renderVenueCards();
+      setReminderTemplate('wed');
+      showToast("Rotated! Outgoing host moved to Previous Week and Next Host is now Active.");
+    }
+
+    function openHistoryModal() {
+      const modal = document.getElementById('historyModal');
+      const list = document.getElementById('historyModalList');
+      if (!modal || !list) return;
+
+      if (!appState.previousHosts || appState.previousHosts.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">No previous hosts archived yet.</p>`;
+      } else {
+        list.innerHTML = appState.previousHosts.map((h, idx) => `
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Rotation #${appState.previousHosts.length - idx}</span>
+                <span>${h.archivedAt || 'Completed'}</span>
+              </div>
+              <h4 class="text-sm font-bold text-slate-900">${h.name.startsWith('Host:') ? h.name : 'Host: ' + h.name}</h4>
+              <p class="text-xs text-slate-600 mt-0.5">📍 ${h.venue} • Animator: ${h.animator || 'SCC Animator'}</p>
+              ${h.focus ? `<p class="text-[11px] text-slate-500 mt-1 italic">"${h.focus}"</p>` : ''}
+            </div>
+            <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full self-start sm:self-center">
+              ✓ Completed
+            </span>
+          </div>
+        `).join('');
+      }
+
+      modal.classList.remove('hidden');
+      renderIcons();
+    }
+
+    function closeHistoryModal() {
+      const modal = document.getElementById('historyModal');
+      if (modal) modal.classList.add('hidden');
     }
 
     // ==================== CALENDAR RENDERING ====================
@@ -1706,8 +1840,8 @@ Come receive spiritual renewal and peace.`;
       document.getElementById('editHostName').value = appState.activeHost.name;
       document.getElementById('editHostVenue').value = appState.activeHost.venue;
       document.getElementById('editAnimator').value = appState.activeHost.animator;
-      document.getElementById('editHymn').value = appState.activeHost.hymn;
-      document.getElementById('editFocus').value = appState.activeHost.focus;
+      document.getElementById('editHymn').value = appState.activeHost.hymn || 'Bwana Ni Mchungaji / Amazing Grace';
+      document.getElementById('editFocus').value = appState.activeHost.focus || '';
       document.getElementById('editAdorationVenue').value = appState.adoration.venue;
 
       document.getElementById('editNextHostName').value = appState.nextHost.name;
@@ -1720,21 +1854,32 @@ Come receive spiritual renewal and peace.`;
       if (e) e.preventDefault();
       if (!requireAdminAccess("save venue updates")) return;
 
+      const newName = document.getElementById('editHostName').value.trim();
+      const newVenue = document.getElementById('editHostVenue').value.trim();
+
+      // Automatically move the outgoing active host into Previous Hosts if the host or venue changed
+      if (
+        appState.activeHost &&
+        (appState.activeHost.name !== newName || appState.activeHost.venue !== newVenue)
+      ) {
+        archiveCurrentHost(appState.activeHost);
+      }
+
       appState.activeHost = {
-        name: document.getElementById('editHostName').value,
-        venue: document.getElementById('editHostVenue').value,
-        animator: document.getElementById('editAnimator').value,
-        hymn: document.getElementById('editHymn').value,
-        focus: document.getElementById('editFocus').value
+        name: newName,
+        venue: newVenue,
+        animator: document.getElementById('editAnimator').value.trim(),
+        hymn: document.getElementById('editHymn').value.trim(),
+        focus: document.getElementById('editFocus').value.trim()
       };
       appState.adoration = {
-        venue: document.getElementById('editAdorationVenue').value
+        venue: document.getElementById('editAdorationVenue').value.trim()
       };
       appState.nextHost = {
-        name: document.getElementById('editNextHostName').value,
-        venue: document.getElementById('editNextHostVenue').value,
-        animator: document.getElementById('editNextAnimator').value,
-        theme: document.getElementById('editNextTheme').value
+        name: document.getElementById('editNextHostName').value.trim(),
+        venue: document.getElementById('editNextHostVenue').value.trim(),
+        animator: document.getElementById('editNextAnimator').value.trim(),
+        theme: document.getElementById('editNextTheme').value.trim()
       };
 
       localStorage.setItem('scc_active_host', JSON.stringify(appState.activeHost));
@@ -1744,7 +1889,7 @@ Come receive spiritual renewal and peace.`;
       renderVenueCards();
       setReminderTemplate('wed');
       closeLeaderModal();
-      showToast("Active & upcoming hosts saved and updated!");
+      showToast("Host rotated! Outgoing host archived to Previous Week.");
     }
 
     function saveLeaderNewEvent(e) {

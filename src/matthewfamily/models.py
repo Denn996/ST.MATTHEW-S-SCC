@@ -1,5 +1,6 @@
 from django.db import models
 
+
 class WeeklyService(models.Model):
     DAY_CHOICES = [
         ('WEDNESDAY', 'Wednesday SCC Fellowship'),
@@ -28,3 +29,24 @@ class CommunityMember(models.Model):
 
     def __str__(self):
         return self.full_name
+
+
+class DailyReading(models.Model):
+    date = models.DateField(unique=True)
+    liturgical_title = models.CharField(max_length=200)
+    cycle = models.CharField(max_length=50, default="Year B / Year I")
+    first_reading_ref = models.CharField(max_length=100)
+    first_reading_text = models.TextField()
+    psalm_ref = models.CharField(max_length=100)
+    psalm_text = models.TextField()
+    second_reading_ref = models.CharField(max_length=100, blank=True, null=True)
+    second_reading_text = models.TextField(blank=True, null=True)
+    gospel_ref = models.CharField(max_length=100)
+    gospel_text = models.TextField()
+    fetched_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['date']
+
+    def __str__(self):
+        return f"{self.date} - {self.liturgical_title}"

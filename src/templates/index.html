@@ -14,9 +14,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  
-  
-  
 
   <script>
     tailwind.config = {
@@ -79,11 +76,11 @@
     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
       <div class="flex items-center space-x-2">
         <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span id="liturgicalDate" class="font-medium text-slate-200">Loading Catholic liturgical calendar...</span>
+        <span id="liturgicalDate" class="font-medium text-slate-200">{{ today_reading.date|date:"l, F j, Y" }} • {{ today_reading.liturgical_title }}</span>
       </div>
       <div class="flex items-center space-x-3 text-[11px] sm:text-xs">
         <span class="text-amber-400 flex items-center gap-1 font-medium">
-          <i data-lucide="cross" class="w-3.5 h-3.5"></i> Ordinary Time (Year A)
+          <i data-lucide="cross" class="w-3.5 h-3.5"></i> {{ today_reading.cycle }}
         </span>
         <span class="hidden md:inline text-slate-500">•</span>
         <span class="text-slate-300">St. Matthew SCC • "Called to Proclaim"</span>
@@ -95,7 +92,7 @@
   <header class="glass-header sticky top-0 z-40 border-b border-white/10 shadow-lg text-white">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
       
-      <!-- Brand & Badge (Single-Line, Never Wraps) -->
+      <!-- Brand & Badge -->
       <a href="{% url 'index' %}" class="flex items-center space-x-3 shrink-0 group">
         <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 flex items-center justify-center shadow-md shadow-amber-500/20 border border-amber-300/40 text-marian-950 font-cinzel font-bold text-xl group-hover:scale-105 transition shrink-0">
           M
@@ -165,7 +162,7 @@
         </li>
       </ul>
 
-      <!-- Right: Leader & Alert Actions (Moved out of congested top bar) -->
+      <!-- Right: Leader & Alert Actions -->
       {% if user.is_staff %}
       <div class="flex items-center gap-2">
         <button onclick="openVenueModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-marian-950 font-bold text-xs shadow-xs active:scale-95 transition flex items-center space-x-1.5 whitespace-nowrap">
@@ -190,7 +187,7 @@
       <div class="max-w-3xl">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-amber-300 text-xs font-semibold mb-4 backdrop-blur-sm">
           <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-400"></i>
-          Weekly Community Portal •
+          Weekly Community Portal • {{ today_reading.cycle }}
         </div>
         <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold font-cinzel tracking-tight text-white leading-tight">
           Welcome to <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-amber-200">St. Matthew</span> Community
@@ -223,11 +220,11 @@
 
         <div class="bg-white/10 border border-white/15 rounded-2xl p-4 backdrop-blur-md">
           <div class="flex items-center justify-between text-slate-300 mb-1">
-            <span class="text-xs uppercase font-bold tracking-wider">Mass Animation</span>
-            <i data-lucide="mic" class="w-4 h-4 text-amber-400"></i>
+            <span class="text-xs uppercase font-bold tracking-wider">Sunday Gospel</span>
+            <i data-lucide="book-open" class="w-4 h-4 text-amber-400"></i>
           </div>
-          <div class="text-lg font-bold text-white" id="statAnimationCountdown">20th September 2026.</div>
-          <p class="text-xs text-slate-300 font-medium">St.Augustine Chaplainacy Catholic Church.</p>
+          <div class="text-base font-bold text-white truncate">{{ sunday_reading.gospel_ref }}</div>
+          <p class="text-xs text-slate-300 font-medium truncate">{{ sunday_reading.liturgical_title }}</p>
         </div>
 
         <div class="bg-white/10 border border-white/15 rounded-2xl p-4 backdrop-blur-md">
@@ -259,9 +256,11 @@
           </div>
           <p class="text-xs sm:text-sm text-slate-500">Official meeting locations and guidelines updated weekly by the executive committee.</p>
         </div>
+        {% if user.is_staff %}
         <button onclick="openVenueModal()" class="self-start sm:self-auto text-xs font-semibold text-marian-700 hover:text-marian-900 flex items-center gap-1.5 underline underline-offset-4">
-          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Test Editing These Venues
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Edit Weekly Venues
         </button>
+        {% endif %}
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -303,7 +302,19 @@
                 </div>
                 <div>
                   <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">Animator & Focus of Week</span>
-                  <p id="cardWedNotes" class="text-xs text-slate-600">Animation by Sister Clara Mutua. Gospel discussion on the Good Samaritan, Intercessory Rosary, and semestral logistics check.</p>
+                  <p id="cardWedNotes" class="text-xs text-slate-600">Loading weekly notes...</p>
+                </div>
+              </div>
+
+              <div class="flex items-start space-x-3 pt-2.5 border-t border-slate-200/60">
+                <div class="p-1.5 rounded-lg bg-marian-100 text-marian-700 mt-0.5">
+                  <i data-lucide="book-open" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">Wednesday Scripture ({{ wednesday_reading.date|date:"M j" }})</span>
+                  <p class="text-xs font-semibold text-marian-900">
+                    1st: {{ wednesday_reading.first_reading_ref }} • Gospel: {{ wednesday_reading.gospel_ref }}
+                  </p>
                 </div>
               </div>
 
@@ -316,7 +327,7 @@
             </div>
           </div>
 
-          {% if user.is_staff%}
+          {% if user.is_staff %}
           <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
             <button onclick="shareWednesdayReminder()" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-semibold shadow-sm transition flex items-center justify-center space-x-2">
               <i data-lucide="share" class="w-4 h-4"></i>
@@ -368,6 +379,18 @@
                 <div>
                   <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">Liturgical Guidelines & Silence</span>
                   <p id="cardThuNotes" class="text-xs text-slate-600">Reverent silence observed upon entering. Benediction, Divine Mercy Chaplet, and personal guided meditation before the Blessed Sacrament.</p>
+                </div>
+              </div>
+
+              <div class="flex items-start space-x-3 pt-2.5 border-t border-amber-200/50">
+                <div class="p-1.5 rounded-lg bg-amber-100 text-amber-800 mt-0.5">
+                  <i data-lucide="book-open" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">Thursday Gospel ({{ thursday_reading.date|date:"M j" }})</span>
+                  <p class="text-xs font-semibold text-amber-900">
+                    {{ thursday_reading.gospel_ref }} ({{ thursday_reading.liturgical_title }})
+                  </p>
                 </div>
               </div>
 
@@ -506,7 +529,7 @@
             </span>
             <h2 class="text-lg font-bold font-cinzel text-marian-900">Spiritual Center & Liturgy</h2>
           </div>
-          <p class="text-xs text-slate-500">Access scripture, daily rosary mysteries, and community prayers</p>
+          <p class="text-xs text-slate-500">Automatic Catholic Lectionary readings ({{ today_reading.cycle }}), daily rosary mysteries, and community prayers</p>
         </div>
 
         <!-- Tab Switches -->
@@ -525,15 +548,34 @@
 
       <!-- TAB PANEL 1: DAILY READINGS -->
       <div id="panelReadings" class="p-6 sm:p-8 space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between pb-4 border-b border-slate-100 gap-4">
           <div>
-            <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">Liturgical Readings of the Day</span>
-            <h3 class="text-xl font-bold font-cinzel text-marian-900">Scripture Meditation</h3>
+            <span id="readingCycleHeader" class="text-xs font-bold text-amber-700 uppercase tracking-wider">{{ today_reading.cycle }} • {{ today_reading.date|date:"l, M j, Y" }}</span>
+            <h3 id="readingLiturgicalTitle" class="text-xl font-bold font-cinzel text-marian-900">{{ today_reading.liturgical_title }}</h3>
           </div>
-          <div class="flex items-center space-x-2 text-xs bg-slate-100 px-3 py-1.5 rounded-xl text-slate-600">
-            <span>Font Size:</span>
-            <button onclick="adjustReadingFont(-1)" class="w-6 h-6 rounded bg-white font-bold hover:bg-slate-200 shadow-xs">A-</button>
-            <button onclick="adjustReadingFont(1)" class="w-6 h-6 rounded bg-white font-bold hover:bg-slate-200 shadow-xs">A+</button>
+
+          <!-- Day Selector + Font Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+              <button id="btnDayToday" onclick="switchReadingDay('today')" class="px-3 py-1.5 rounded-lg bg-marian-900 text-white shadow-xs transition">
+                Today
+              </button>
+              <button id="btnDayWednesday" onclick="switchReadingDay('wednesday')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-marian-900 transition">
+                Wednesday
+              </button>
+              <button id="btnDayThursday" onclick="switchReadingDay('thursday')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-marian-900 transition">
+                Thursday
+              </button>
+              <button id="btnDaySunday" onclick="switchReadingDay('sunday')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-marian-900 transition">
+                Sunday (Year B)
+              </button>
+            </div>
+
+            <div class="flex items-center space-x-2 text-xs bg-slate-100 px-3 py-1.5 rounded-xl text-slate-600">
+              <span>Font:</span>
+              <button onclick="adjustReadingFont(-1)" class="w-6 h-6 rounded bg-white font-bold hover:bg-slate-200 shadow-xs">A-</button>
+              <button onclick="adjustReadingFont(1)" class="w-6 h-6 rounded bg-white font-bold hover:bg-slate-200 shadow-xs">A+</button>
+            </div>
           </div>
         </div>
 
@@ -542,36 +584,36 @@
           <!-- First Reading -->
           <div class="bg-slate-50 p-5 rounded-2xl border-l-4 border-marian-700 space-y-2">
             <span class="text-[11px] font-bold text-marian-800 uppercase tracking-wider block">First Reading</span>
-            <h4 class="font-bold text-base text-slate-900">Sirach 35:12-14, 16-18</h4>
-            <p class="italic text-slate-600 text-xs sm:text-sm">"The prayer of the humble pierces the clouds."</p>
-            <p class="pt-2 text-slate-700">
-              The Lord is a God of justice, who knows no favorites. Though not unduly partial toward the weak, yet he hears the cry of the oppressed. The Lord is not deaf to the wail of the orphan, nor to the widow when she pours out her complaint. The one whose service is pleasing to God will be accepted; their prayer reaches unto the clouds.
+            <h4 id="firstReadingRef" class="font-bold text-base text-slate-900">{{ today_reading.first_reading_ref }}</h4>
+            <p id="firstReadingText" class="pt-2 text-slate-700 whitespace-pre-line">
+              {{ today_reading.first_reading_text }}
             </p>
           </div>
 
           <!-- Responsorial Psalm -->
           <div class="bg-amber-50/40 p-5 rounded-2xl border-l-4 border-liturgical-gold space-y-2">
             <span class="text-[11px] font-bold text-amber-800 uppercase tracking-wider block">Responsorial Psalm</span>
-            <h4 class="font-bold text-base text-slate-900">Psalm 34:2-3, 17-18, 19, 23</h4>
-            <div class="bg-amber-100/70 p-3 rounded-xl font-semibold text-marian-950 text-xs sm:text-sm">
-              <strong class="text-amber-800">R.</strong> The Lord hears the cry of the poor.
-            </div>
-            <p class="pt-2 text-slate-700 space-y-2">
-              I will bless the Lord at all times; his praise shall be ever in my mouth.<br>
-              Let my soul glory in the Lord; the lowly will hear me and be glad.<br>
-              When the just cry out, the Lord hears them, and from all their distress he rescues them.
+            <h4 id="psalmRef" class="font-bold text-base text-slate-900">{{ today_reading.psalm_ref }}</h4>
+            <p id="psalmText" class="pt-2 text-slate-700 whitespace-pre-line">
+              {{ today_reading.psalm_text }}
+            </p>
+          </div>
+
+          <!-- Second Reading (Displayed on Sundays & Solemnities) -->
+          <div id="secondReadingContainer" class="bg-emerald-50/40 p-5 rounded-2xl border-l-4 border-emerald-700 space-y-2 {% if not today_reading.second_reading_ref %}hidden{% endif %}">
+            <span class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">Second Reading</span>
+            <h4 id="secondReadingRef" class="font-bold text-base text-slate-900">{{ today_reading.second_reading_ref }}</h4>
+            <p id="secondReadingText" class="pt-2 text-slate-700 whitespace-pre-line">
+              {{ today_reading.second_reading_text }}
             </p>
           </div>
 
           <!-- Holy Gospel -->
           <div class="bg-marian-50/60 p-5 rounded-2xl border-l-4 border-marian-900 space-y-2">
             <span class="text-[11px] font-bold text-marian-900 uppercase tracking-wider block">The Holy Gospel</span>
-            <h4 class="font-bold text-base text-slate-900">Luke 18:9-14</h4>
-            <p class="italic text-slate-600 text-xs sm:text-sm">"The tax collector went home justified, but not the Pharisee."</p>
-            <p class="pt-2 text-slate-700">
-              Jesus addressed this parable to those who were convinced of their own righteousness and despised everyone else: "Two people went up to the temple area to pray; one was a Pharisee and the other a tax collector. The Pharisee took up his position and spoke this prayer: 'O God, I thank you that I am not like the rest of humanity—greedy, dishonest, adulterous—or even like this tax collector.'
-              <br><br>
-              "But the tax collector stood off at a distance and would not even raise his eyes to heaven but beat his breast and prayed, 'O God, be merciful to me a sinner.' I tell you, the latter went home justified, not the former; for whoever exalts himself will be humbled, and the one who humbles himself will be exalted."
+            <h4 id="gospelRef" class="font-bold text-base text-slate-900">{{ today_reading.gospel_ref }}</h4>
+            <p id="gospelText" class="pt-2 text-slate-700 whitespace-pre-line">
+              {{ today_reading.gospel_text }}
             </p>
           </div>
 
@@ -789,12 +831,12 @@
             </div>
           </div>
           <p class="text-xs text-slate-600 leading-relaxed mb-4">
-            Confirms and prepares host venues, Prepares and distributes hymnals and readings, and helps the liturgist confirm who will lead prayers, readings, and hymns, Sends out weekly announcements and reminders (via WhatsApp or SMS) for Wednesday services, Thursday Adoration, and Sunday services, Coordinates rehearsal schedules, liturgical vestments, offertory gifts, and procession arrangements when the community animates Mass, Organizes home visits to sick or bereaved members, welcomes newcomers, and arranges refreshments for community fellowships, and Steps in to take minutes or record attendance when the main secretary is away, and helps relay announcements from the parish or chaplaincy council.
+            Confirms and prepares host venues, prepares and distributes hymnals and readings, helps the liturgist confirm readers and hymns, sends weekly WhatsApp/SMS reminders, coordinates Mass animation rehearsals, and organizes home visits and hospitality.
           </p>
           <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
             <span class="text-slate-500">Year 3 • Information Technology</span>
-            <a href="tel:+254700000006" class="text-marian-700 font-semibold flex items-center gap-1 hover:underline">
-              <i data-lucide="phone" class="w-3.5 h-3.5">+254758506390</i> Contact
+            <a href="tel:+254758506390" class="text-marian-700 font-semibold flex items-center gap-1 hover:underline">
+              <i data-lucide="phone" class="w-3.5 h-3.5"></i> +254758506390
             </a>
           </div>
         </div>
@@ -835,21 +877,22 @@
 
   </main>
 
-  <!-- ==================== LEADER'S VENUE & EVENT MODAL (LIVE TEST EDITOR) ==================== -->
+  <!-- ==================== LEADER'S VENUE & EVENT MODAL ==================== -->
   <div id="venueModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative space-y-4 max-h-[90vh] overflow-y-auto">
       
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
           <h3 class="text-lg font-bold font-cinzel text-marian-900">Leader Venue & Alert Editor</h3>
-          <p class="text-xs text-slate-500">Test updating this week's locations live in the interface</p>
+          <p class="text-xs text-slate-500">Update this week's locations live in the database</p>
         </div>
         <button onclick="closeVenueModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <form id="venueEditForm" onsubmit="saveVenueChanges(event)" class="space-y-4 text-xs">
+      <form id="venueEditForm" method="POST" action="{% url 'index' %}" class="space-y-4 text-xs">
+        {% csrf_token %}
         
         <!-- Wednesday Config -->
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
@@ -857,17 +900,17 @@
           
           <div>
             <label class="block text-slate-600 font-semibold mb-1">Venue & Host Room</label>
-            <input type="text" id="inputWedVenue" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white focus:ring-2 focus:ring-marian-600">
+            <input type="text" name="wed_venue" id="inputWedVenue" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white focus:ring-2 focus:ring-marian-600">
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-slate-600 font-semibold mb-1">Time</label>
-              <input type="text" id="inputWedTime" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white">
+              <input type="text" name="wed_time" id="inputWedTime" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white">
             </div>
             <div>
               <label class="block text-slate-600 font-semibold mb-1">Animator</label>
-              <input type="text" id="inputWedAnimator" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white">
+              <input type="text" name="wed_animator" id="inputWedAnimator" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white">
             </div>
           </div>
         </div>
@@ -878,12 +921,12 @@
           
           <div>
             <label class="block text-slate-600 font-semibold mb-1">Adoration Venue</label>
-            <input type="text" id="inputThuVenue" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white">
+            <input type="text" name="thu_venue" id="inputThuVenue" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white">
           </div>
 
           <div>
             <label class="block text-slate-600 font-semibold mb-1">Adoration Time</label>
-            <input type="text" id="inputThuTime" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white">
+            <input type="text" name="thu_time" id="inputThuTime" required class="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 bg-white">
           </div>
         </div>
 
@@ -925,13 +968,70 @@
   <script>
     const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
 
+    // Automatic Catholic Mass Readings injected from Django DailyReading model
+    const LIVE_READINGS = {
+      today: {
+        dateLabel: "{{ today_reading.date|date:'l, M j, Y'|escapejs }}",
+        cycle: "{{ today_reading.cycle|escapejs }}",
+        title: "{{ today_reading.liturgical_title|escapejs }}",
+        firstReadingRef: "{{ today_reading.first_reading_ref|escapejs }}",
+        firstReadingText: "{{ today_reading.first_reading_text|escapejs }}",
+        psalmRef: "{{ today_reading.psalm_ref|escapejs }}",
+        psalmText: "{{ today_reading.psalm_text|escapejs }}",
+        secondReadingRef: "{{ today_reading.second_reading_ref|default:''|escapejs }}",
+        secondReadingText: "{{ today_reading.second_reading_text|default:''|escapejs }}",
+        gospelRef: "{{ today_reading.gospel_ref|escapejs }}",
+        gospelText: "{{ today_reading.gospel_text|escapejs }}"
+      },
+      wednesday: {
+        dateLabel: "{{ wednesday_reading.date|date:'l, M j, Y'|escapejs }}",
+        cycle: "{{ wednesday_reading.cycle|escapejs }}",
+        title: "{{ wednesday_reading.liturgical_title|escapejs }}",
+        firstReadingRef: "{{ wednesday_reading.first_reading_ref|escapejs }}",
+        firstReadingText: "{{ wednesday_reading.first_reading_text|escapejs }}",
+        psalmRef: "{{ wednesday_reading.psalm_ref|escapejs }}",
+        psalmText: "{{ wednesday_reading.psalm_text|escapejs }}",
+        secondReadingRef: "{{ wednesday_reading.second_reading_ref|default:''|escapejs }}",
+        secondReadingText: "{{ wednesday_reading.second_reading_text|default:''|escapejs }}",
+        gospelRef: "{{ wednesday_reading.gospel_ref|escapejs }}",
+        gospelText: "{{ wednesday_reading.gospel_text|escapejs }}"
+      },
+      thursday: {
+        dateLabel: "{{ thursday_reading.date|date:'l, M j, Y'|escapejs }}",
+        cycle: "{{ thursday_reading.cycle|escapejs }}",
+        title: "{{ thursday_reading.liturgical_title|escapejs }}",
+        firstReadingRef: "{{ thursday_reading.first_reading_ref|escapejs }}",
+        firstReadingText: "{{ thursday_reading.first_reading_text|escapejs }}",
+        psalmRef: "{{ thursday_reading.psalm_ref|escapejs }}",
+        psalmText: "{{ thursday_reading.psalm_text|escapejs }}",
+        secondReadingRef: "{{ thursday_reading.second_reading_ref|default:''|escapejs }}",
+        secondReadingText: "{{ thursday_reading.second_reading_text|default:''|escapejs }}",
+        gospelRef: "{{ thursday_reading.gospel_ref|escapejs }}",
+        gospelText: "{{ thursday_reading.gospel_text|escapejs }}"
+      },
+      sunday: {
+        dateLabel: "{{ sunday_reading.date|date:'l, M j, Y'|escapejs }}",
+        cycle: "{{ sunday_reading.cycle|escapejs }}",
+        title: "{{ sunday_reading.liturgical_title|escapejs }}",
+        firstReadingRef: "{{ sunday_reading.first_reading_ref|escapejs }}",
+        firstReadingText: "{{ sunday_reading.first_reading_text|escapejs }}",
+        psalmRef: "{{ sunday_reading.psalm_ref|escapejs }}",
+        psalmText: "{{ sunday_reading.psalm_text|escapejs }}",
+        secondReadingRef: "{{ sunday_reading.second_reading_ref|default:''|escapejs }}",
+        secondReadingText: "{{ sunday_reading.second_reading_text|default:''|escapejs }}",
+        gospelRef: "{{ sunday_reading.gospel_ref|escapejs }}",
+        gospelText: "{{ sunday_reading.gospel_text|escapejs }}"
+      }
+    };
+
     // State storage for weekly venues and activities
     const sccState = {
+      readings: LIVE_READINGS,
       wednesday: {
         venue: "{{ wednesday.venue|default:'Block 3, Room 14 (Host: Bro. Dennis Njoroge)'|escapejs }}",
         time: "{{ wednesday.time_range|default:'7:30 PM – 9:30 PM'|escapejs }}",
         animator: "{{ wednesday.animator|default:'Dennis Njoroge'|escapejs }}",
-        notes: "{{ wednesday.notes|default:'Gospel discussion on the Good Samaritan, Intercessory Rosary, and semestral logistics check.'|escapejs }}"
+        notes: "{{ wednesday.notes|default:'Intercessory Rosary, Scripture reflection, and semestral logistics check.'|escapejs }}"
       },
       thursday: {
         venue: "{{ thursday.venue|default:'Taita Taveta University Chapel (Main Sanctuary- AB2-003)'|escapejs }}",
@@ -1025,6 +1125,50 @@
       }
     };
 
+    // Switch between Today, Wednesday, Thursday, and Sunday Catholic Lectionary readings
+    function switchReadingDay(dayKey) {
+      const r = sccState.readings[dayKey];
+      if (!r) return;
+
+      document.getElementById('readingCycleHeader').textContent = `${r.cycle} • ${r.dateLabel}`;
+      document.getElementById('readingLiturgicalTitle').textContent = r.title;
+
+      document.getElementById('firstReadingRef').textContent = r.firstReadingRef;
+      document.getElementById('firstReadingText').textContent = r.firstReadingText;
+
+      document.getElementById('psalmRef').textContent = r.psalmRef;
+      document.getElementById('psalmText').textContent = r.psalmText;
+
+      const secondContainer = document.getElementById('secondReadingContainer');
+      if (r.secondReadingRef) {
+        document.getElementById('secondReadingRef').textContent = r.secondReadingRef;
+        document.getElementById('secondReadingText').textContent = r.secondReadingText;
+        secondContainer.classList.remove('hidden');
+      } else {
+        secondContainer.classList.add('hidden');
+      }
+
+      document.getElementById('gospelRef').textContent = r.gospelRef;
+      document.getElementById('gospelText').textContent = r.gospelText;
+
+      const dayButtons = {
+        today: 'btnDayToday',
+        wednesday: 'btnDayWednesday',
+        thursday: 'btnDayThursday',
+        sunday: 'btnDaySunday'
+      };
+
+      Object.entries(dayButtons).forEach(([key, btnId]) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        if (key === dayKey) {
+          btn.className = "px-3 py-1.5 rounded-lg bg-marian-900 text-white shadow-xs transition";
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg text-slate-600 hover:text-marian-900 transition";
+        }
+      });
+    }
+
     // Sync sccState with localStorage (shared with Calendar & Venues page)
     function loadSavedVenues() {
       const savedHost = JSON.parse(localStorage.getItem('scc_active_host'));
@@ -1053,7 +1197,7 @@
       if (elWedTime) elWedTime.textContent = sccState.wednesday.time;
       if (elHeroWedTime) elHeroWedTime.textContent = sccState.wednesday.time;
       if (elWedNotes) {
-        elWedNotes.textContent = `Animation by ${sccState.wednesday.animator}. ${sccState.wednesday.notes}`;
+        elWedNotes.textContent = `Animation by ${sccState.wednesday.animator}. Gospel reflection on ${sccState.readings.wednesday.gospelRef}. ${sccState.wednesday.notes}`;
       }
 
       const elThuVenue = document.getElementById('cardThuVenue');
@@ -1070,22 +1214,11 @@
       lucide.createIcons();
       loadSavedVenues();
       applyVenueStateToUI();
-      updateLiturgicalDate();
       renderMemberTable(sccState.demoMembers);
       selectTodayMystery();
       updateWeeklyCountdowns();
       setInterval(updateWeeklyCountdowns, 1000);
     };
-
-    // Calculate dynamic dates and liturgical information
-    function updateLiturgicalDate() {
-      const el = document.getElementById('liturgicalDate');
-      if (!el) return;
-      const now = new Date();
-      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-      const dateString = now.toLocaleDateString('en-US', options);
-      el.textContent = dateString + " • St. Matthew SCC Community";
-    }
 
     // Auto-detect Catholic Rosary mystery based on day of week
     function selectTodayMystery() {
@@ -1251,46 +1384,19 @@
       if (modal) modal.classList.add('hidden');
     }
 
-    function saveVenueChanges(e) {
-      if (!requireAdminAccess("save venue changes")) {
-        if (e) e.preventDefault();
-        return;
-      }
-      if (e) e.preventDefault();
-
-      sccState.wednesday.venue = document.getElementById('inputWedVenue').value;
-      sccState.wednesday.time = document.getElementById('inputWedTime').value;
-      sccState.wednesday.animator = document.getElementById('inputWedAnimator').value;
-
-      sccState.thursday.venue = document.getElementById('inputThuVenue').value;
-      sccState.thursday.time = document.getElementById('inputThuTime').value;
-
-      const existingHost = JSON.parse(localStorage.getItem('scc_active_host')) || {};
-      localStorage.setItem('scc_active_host', JSON.stringify({
-        name: existingHost.name || "Bro. Dennis Njoroge",
-        venue: sccState.wednesday.venue,
-        animator: sccState.wednesday.animator,
-        hymn: existingHost.hymn || "Bwana Ni Mchungaji / Amazing Grace",
-        focus: sccState.wednesday.notes
-      }));
-      localStorage.setItem('scc_adoration', JSON.stringify({
-        venue: sccState.thursday.venue
-      }));
-
-      applyVenueStateToUI();
-      closeVenueModal();
-      showToast("Venue, host, and animator updated and saved!");
-    }
-
-    // WhatsApp Reminder Formatters (Admin Only)
+    // WhatsApp Reminder Formatters (Includes Live Catholic Lectionary Readings)
     function shareWednesdayReminder() {
       if (!requireAdminAccess("share the Wednesday notice")) return;
+      const wedRead = sccState.readings.wednesday;
       const text = encodeURIComponent(
         `*St. Matthew Small Christian Community (SCC)*\n` +
         `🔔 *WEDNESDAY SERVICE REMINDER*\n\n` +
         `📍 *Venue:* ${sccState.wednesday.venue}\n` +
         `⏰ *Time:* ${sccState.wednesday.time}\n` +
-        `📖 *Animator:* ${sccState.wednesday.animator}\n\n` +
+        `📖 *Animator:* ${sccState.wednesday.animator}\n` +
+        `✝️ *Readings (${wedRead.dateLabel}):*\n` +
+        `   • 1st Reading: ${wedRead.firstReadingRef}\n` +
+        `   • Gospel: ${wedRead.gospelRef}\n\n` +
         `Come let us pray, read the Word, and fellowship as brothers and sisters in Christ. All are warmly welcome!`
       );
       window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
@@ -1298,11 +1404,13 @@
 
     function shareThursdayReminder() {
       if (!requireAdminAccess("share the adoration reminder")) return;
+      const thuRead = sccState.readings.thursday;
       const text = encodeURIComponent(
         `*St. Matthew Small Christian Community (SCC)*\n` +
         `🕊️ *HOLY HOUR & EUCHARISTIC ADORATION*\n\n` +
         `📍 *Venue:* ${sccState.thursday.venue}\n` +
-        `⏰ *Time:* ${sccState.thursday.time}\n\n` +
+        `⏰ *Time:* ${sccState.thursday.time}\n` +
+        `✝️ *Gospel (${thuRead.dateLabel}):* ${thuRead.gospelRef}\n\n` +
         `"Could you not watch with me one hour?" (Mt 26:40)\n` +
         `Join us for quiet prayer, Benediction, and the Divine Mercy Chaplet before the Blessed Sacrament.`
       );
@@ -1311,11 +1419,15 @@
 
     function shareWeeklyBroadcast() {
       if (!requireAdminAccess("send the weekly broadcast")) return;
+      const wedRead = sccState.readings.wednesday;
+      const sunRead = sccState.readings.sunday;
       const text = encodeURIComponent(
-        `*St. Matthew SCC - Weekly Guide*\n` +
+        `*St. Matthew SCC - Weekly Guide (${sunRead.cycle})*\n` +
         `1️⃣ *Wednesday SCC Service:* ${sccState.wednesday.time} at ${sccState.wednesday.venue}\n` +
+        `   📖 Gospel: ${wedRead.gospelRef}\n` +
         `2️⃣ *Thursday Holy Hour Adoration:* ${sccState.thursday.time} at ${sccState.thursday.venue}\n` +
-        `3️⃣ *Sunday Mass Animation Duty:* Please remember choir rehearsals on Saturday at 2:30 PM.\n` +
+        `3️⃣ *Sunday Readings (${sunRead.title}):*\n` +
+        `   📖 1st: ${sunRead.firstReadingRef} | 2nd: ${sunRead.secondReadingRef} | Gospel: ${sunRead.gospelRef}\n` +
         `4️⃣ *Semestral & Animation dues:* Please remit to Treasurer Sis. Mercy Gacheri.`
       );
       window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
@@ -1323,9 +1435,10 @@
 
     function shareAnimationNotice() {
       if (!requireAdminAccess("share the animation duty notice")) return;
+      const sunRead = sccState.readings.sunday;
       const text = encodeURIComponent(
-        `*Small christian community on duty*\n` +
-        `Small christian community on duty to perform general cleaning, arrange chairs and rehearse on readings & prayers of the faithfuls on Saturday at 5:00 PM in the Main Chapel(St.Augustine Chaplainacy). Please be punctual!`
+        `*Small Christian Community on Duty (${sunRead.cycle})*\n` +
+        `Please attend general cleaning, chair arrangement, and rehearsal of Sunday readings (${sunRead.firstReadingRef}, ${sunRead.secondReadingRef}, ${sunRead.gospelRef}) on Saturday at 5:00 PM in the Main Chapel (St. Augustine Chaplainacy). Please be punctual!`
       );
       window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
     }
@@ -1334,9 +1447,11 @@
       if (!requireAdminAccess("copy reminder notices")) return;
       let copyStr = "";
       if (type === 'wednesday') {
-        copyStr = `St. Matthew SCC Wednesday Service Reminder:\nVenue: ${sccState.wednesday.venue}\nTime: ${sccState.wednesday.time}\nAnimator: ${sccState.wednesday.animator}`;
+        const r = sccState.readings.wednesday;
+        copyStr = `St. Matthew SCC Wednesday Service Reminder:\nVenue: ${sccState.wednesday.venue}\nTime: ${sccState.wednesday.time}\nAnimator: ${sccState.wednesday.animator}\nReadings: ${r.firstReadingRef} | Gospel: ${r.gospelRef}`;
       } else {
-        copyStr = `St. Matthew SCC Thursday Adoration Reminder:\nVenue: ${sccState.thursday.venue}\nTime: ${sccState.thursday.time}`;
+        const r = sccState.readings.thursday;
+        copyStr = `St. Matthew SCC Thursday Adoration Reminder:\nVenue: ${sccState.thursday.venue}\nTime: ${sccState.thursday.time}\nGospel: ${r.gospelRef}`;
       }
 
       const el = document.createElement('textarea');
@@ -1346,7 +1461,7 @@
       document.execCommand('copy');
       document.body.removeChild(el);
 
-      showToast("Reminder copied to clipboard!");
+      showToast("Reminder with live readings copied to clipboard!");
     }
 
     // Dynamic Live Countdown calculation

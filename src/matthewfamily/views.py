@@ -6,6 +6,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.http import require_POST
 from django.contrib import messages
 from matthewfamily.models import CommunityMember, WeeklyService
+from matthewfamily.services import get_scc_readings
 from django.core.mail import send_mail
 from django.conf import settings
 from django.urls import reverse
@@ -39,17 +40,28 @@ def index(request):
     wednesday = WeeklyService.objects.filter(service_day='WEDNESDAY').first()
     thursday = WeeklyService.objects.filter(service_day='THURSDAY').first()
     members = CommunityMember.objects.all().order_by('full_name')
+    readings = get_scc_readings()
 
     return render(request, 'index.html', {
         'wednesday': wednesday,
         'thursday': thursday,
         'members': members,
+        'today_reading': readings['today_reading'],
+        'wednesday_reading': readings['wednesday_reading'],
+        'thursday_reading': readings['thursday_reading'],
+        'sunday_reading': readings['sunday_reading'],
     })
 
 
 @login_required(login_url='login')
 def calendar(request):
-    return render(request, 'calendar.html')
+    readings = get_scc_readings()
+    return render(request, 'calendar.html', {
+        'today_reading': readings['today_reading'],
+        'wednesday_reading': readings['wednesday_reading'],
+        'thursday_reading': readings['thursday_reading'],
+        'sunday_reading': readings['sunday_reading'],
+    })
 
 
 @login_required(login_url='login')
@@ -86,7 +98,6 @@ def signup(request):
             messages.error(request, "Password cannot be empty.")
             return redirect("signup")
 
-        
         if password != confirm_password:
             messages.error(request, "Passwords do not match.")
             return redirect("signup")
@@ -126,6 +137,7 @@ def signup(request):
 
     return render(request, "registration/signup.html")
 
+
 @never_cache
 @csrf_protect
 def login(request):
@@ -161,10 +173,12 @@ def login(request):
 
     return render(request, 'registration/login.html')
 
+
 def logout_view(request):
     logout(request)
     messages.success(request, 'You have been signed out safely.')
     return redirect('login')
+
 
 @staff_member_required(login_url='login')
 def pending_approvals(request):

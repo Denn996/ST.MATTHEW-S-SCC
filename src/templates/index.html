@@ -223,8 +223,8 @@
             <span class="text-xs uppercase font-bold tracking-wider">Sunday Gospel</span>
             <i data-lucide="book-open" class="w-4 h-4 text-amber-400"></i>
           </div>
-          <div class="text-base font-bold text-white truncate">{{ sunday_reading.gospel_ref }}</div>
-          <p class="text-xs text-slate-300 font-medium truncate">{{ sunday_reading.liturgical_title }}</p>
+          <div id="heroSundayGospelRef" class="text-base font-bold text-white truncate">{{ sunday_reading.gospel_ref }}</div>
+          <p id="heroSundayTitle" class="text-xs text-slate-300 font-medium truncate">{{ sunday_reading.liturgical_title }}</p>
         </div>
 
         <div class="bg-white/10 border border-white/15 rounded-2xl p-4 backdrop-blur-md">
@@ -312,7 +312,7 @@
                 </div>
                 <div>
                   <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">Wednesday Scripture ({{ wednesday_reading.date|date:"M j" }})</span>
-                  <p class="text-xs font-semibold text-marian-900">
+                  <p id="cardWedScripture" class="text-xs font-semibold text-marian-900">
                     1st: {{ wednesday_reading.first_reading_ref }} • Gospel: {{ wednesday_reading.gospel_ref }}
                   </p>
                 </div>
@@ -388,7 +388,7 @@
                 </div>
                 <div>
                   <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">Thursday Gospel ({{ thursday_reading.date|date:"M j" }})</span>
-                  <p class="text-xs font-semibold text-amber-900">
+                  <p id="cardThuScripture" class="text-xs font-semibold text-amber-900">
                     {{ thursday_reading.gospel_ref }} ({{ thursday_reading.liturgical_title }})
                   </p>
                 </div>
@@ -967,10 +967,12 @@
   <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
   <script>
     const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
+    let activeReadingTabKey = 'today';
 
     // Automatic Catholic Mass Readings injected from Django DailyReading model
     const LIVE_READINGS = {
       today: {
+        apiDate: "{{ today_reading.date|date:'Ymd' }}",
         dateLabel: "{{ today_reading.date|date:'l, M j, Y'|escapejs }}",
         cycle: "{{ today_reading.cycle|escapejs }}",
         title: "{{ today_reading.liturgical_title|escapejs }}",
@@ -984,6 +986,7 @@
         gospelText: "{{ today_reading.gospel_text|escapejs }}"
       },
       wednesday: {
+        apiDate: "{{ wednesday_reading.date|date:'Ymd' }}",
         dateLabel: "{{ wednesday_reading.date|date:'l, M j, Y'|escapejs }}",
         cycle: "{{ wednesday_reading.cycle|escapejs }}",
         title: "{{ wednesday_reading.liturgical_title|escapejs }}",
@@ -997,6 +1000,7 @@
         gospelText: "{{ wednesday_reading.gospel_text|escapejs }}"
       },
       thursday: {
+        apiDate: "{{ thursday_reading.date|date:'Ymd' }}",
         dateLabel: "{{ thursday_reading.date|date:'l, M j, Y'|escapejs }}",
         cycle: "{{ thursday_reading.cycle|escapejs }}",
         title: "{{ thursday_reading.liturgical_title|escapejs }}",
@@ -1010,6 +1014,7 @@
         gospelText: "{{ thursday_reading.gospel_text|escapejs }}"
       },
       sunday: {
+        apiDate: "{{ sunday_reading.date|date:'Ymd' }}",
         dateLabel: "{{ sunday_reading.date|date:'l, M j, Y'|escapejs }}",
         cycle: "{{ sunday_reading.cycle|escapejs }}",
         title: "{{ sunday_reading.liturgical_title|escapejs }}",
@@ -1023,6 +1028,99 @@
         gospelText: "{{ sunday_reading.gospel_text|escapejs }}"
       }
     };
+
+    // Strip HTML tags returned by Universalis so text renders cleanly inside whitespace-pre-line blocks
+    function cleanScriptureHtml(rawHtml) {
+      if (!rawHtml) return "";
+      const tempDiv = document.createElement("div");
+      tempDiv.innerHTML = rawHtml
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/p>/gi, "\n\n")
+        .replace(/<\/div>/gi, "\n");
+      return (tempDiv.textContent || tempDiv.innerText || "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
+    // Sequentially fetch Universalis JSONP for Today, Wednesday, Thursday, and Sunday directly in the browser
+    function hydrateLiveReadingsFromUniversalis() {
+      const dayKeys = ['today', 'wednesday', 'thursday', 'sunday'];
+      let index = 0;
+
+      function fetchNextDay() {
+        if (index >= dayKeys.length) return;
+        const key = dayKeys[index++];
+        const entry = LIVE_READINGS[key];
+
+        if (!entry || !entry.apiDate) {
+          fetchNextDay();
+          return;
+        }
+
+        // Skip if full scripture text is already populated from Django
+        if (entry.firstReadingRef && entry.firstReadingRef !== "Check Catholic Lectionary" && entry.firstReadingText) {
+          fetchNextDay();
+          return;
+        }
+
+        window.universalisCallback = function (data) {
+          if (data) {
+            if (data.day) entry.title = cleanScriptureHtml(data.day);
+            if (data.Mass_R1) {
+              entry.firstReadingRef = cleanScriptureHtml(data.Mass_R1.source);
+              entry.firstReadingText = cleanScriptureHtml(data.Mass_R1.text);
+            }
+            if (data.Mass_Ps) {
+              entry.psalmRef = cleanScriptureHtml(data.Mass_Ps.source);
+              entry.psalmText = cleanScriptureHtml(data.Mass_Ps.text);
+            }
+            if (data.Mass_R2 && data.Mass_R2.text) {
+              entry.secondReadingRef = cleanScriptureHtml(data.Mass_R2.source);
+              entry.secondReadingText = cleanScriptureHtml(data.Mass_R2.text);
+            }
+            if (data.Mass_G) {
+              entry.gospelRef = cleanScriptureHtml(data.Mass_G.source);
+              entry.gospelText = cleanScriptureHtml(data.Mass_G.text);
+            }
+
+            // Refresh UI components immediately as each day's readings arrive
+            if (key === activeReadingTabKey) {
+              switchReadingDay(activeReadingTabKey);
+            }
+            if (key === 'today') {
+              const topBarDate = document.getElementById('liturgicalDate');
+              if (topBarDate) topBarDate.textContent = `${entry.dateLabel} • ${entry.title}`;
+            }
+            if (key === 'wednesday') {
+              const wedScripture = document.getElementById('cardWedScripture');
+              if (wedScripture) wedScripture.textContent = `1st: ${entry.firstReadingRef} • Gospel: ${entry.gospelRef}`;
+              applyVenueStateToUI();
+            }
+            if (key === 'thursday') {
+              const thuScripture = document.getElementById('cardThuScripture');
+              if (thuScripture) thuScripture.textContent = `${entry.gospelRef} (${entry.title})`;
+            }
+            if (key === 'sunday') {
+              const sunRef = document.getElementById('heroSundayGospelRef');
+              const sunTitle = document.getElementById('heroSundayTitle');
+              if (sunRef) sunRef.textContent = entry.gospelRef;
+              if (sunTitle) sunTitle.textContent = entry.title;
+            }
+          }
+          fetchNextDay();
+        };
+
+        const script = document.createElement('script');
+        script.src = `https://universalis.com/Africa/Kenya/${entry.apiDate}/jsonpmass.js`;
+        script.async = true;
+        script.onerror = function () {
+          fetchNextDay();
+        };
+        document.body.appendChild(script);
+      }
+
+      fetchNextDay();
+    }
 
     // State storage for weekly venues and activities
     const sccState = {
@@ -1127,6 +1225,7 @@
 
     // Switch between Today, Wednesday, Thursday, and Sunday Catholic Lectionary readings
     function switchReadingDay(dayKey) {
+      activeReadingTabKey = dayKey;
       const r = sccState.readings[dayKey];
       if (!r) return;
 
@@ -1214,6 +1313,7 @@
       lucide.createIcons();
       loadSavedVenues();
       applyVenueStateToUI();
+      hydrateLiveReadingsFromUniversalis();
       renderMemberTable(sccState.demoMembers);
       selectTodayMystery();
       updateWeeklyCountdowns();

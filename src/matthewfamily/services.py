@@ -33,7 +33,6 @@ def fetch_and_cache_reading(target_date: datetime.date) -> DailyReading:
         return existing
 
     date_str = target_date.strftime("%Y%m%d")
-    # Using Europe/London or Africa/Nairobi region path helps avoid regional blocks
     url = f"https://universalis.com/{date_str}/jsonpmass.js"
 
     headers = {
@@ -50,7 +49,6 @@ def fetch_and_cache_reading(target_date: datetime.date) -> DailyReading:
         response = requests.get(url, headers=headers, timeout=10)
         response.raise_for_status()
 
-        # Safely extract the JSON object between the first '{' and last '}'
         raw_text = response.text.strip()
         start_idx = raw_text.find("{")
         end_idx = raw_text.rfind("}")
@@ -102,3 +100,30 @@ def fetch_and_cache_reading(target_date: datetime.date) -> DailyReading:
             },
         )
         return reading
+
+
+def get_scc_readings() -> dict:
+    """
+    Fetch and cache readings for:
+    - Today (current day)
+    - Upcoming Wednesday (SCC Fellowship)
+    - Upcoming Thursday (Eucharistic Adoration)
+    - Upcoming Sunday (Sunday Mass - Year B)
+    """
+    today = timezone.localdate()
+
+    days_until_wed = (2 - today.weekday()) % 7
+    upcoming_wed = today + datetime.timedelta(days=days_until_wed)
+
+    days_until_thu = (3 - today.weekday()) % 7
+    upcoming_thu = today + datetime.timedelta(days=days_until_thu)
+
+    days_until_sunday = (6 - today.weekday()) % 7
+    upcoming_sunday = today + datetime.timedelta(days=days_until_sunday)
+
+    return {
+        "today_reading": fetch_and_cache_reading(today),
+        "wednesday_reading": fetch_and_cache_reading(upcoming_wed),
+        "thursday_reading": fetch_and_cache_reading(upcoming_thu),
+        "sunday_reading": fetch_and_cache_reading(upcoming_sunday),
+    }

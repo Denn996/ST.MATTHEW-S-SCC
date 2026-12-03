@@ -814,6 +814,7 @@
     // Bump this version string whenever initialMembers or initialContributions are edited
     const DATA_VERSION = "v2_2026_11";
     const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
+    const CSRF_TOKEN = "{{ csrf_token }}";
 
     // Synchronized 34-Member Register for St. Matthew SCC
     const initialMembers = [
@@ -925,29 +926,102 @@
       { id: 168, memberId: 34, memberName: "Byrone Ochieng", category: "Animation Levy", expected: 100, paid: 0, balance: 100, status: "Pending", receipt: "", date: "—", remarks: "Not Cleared" }
     ];
 
-    // Automatically replace outdated localStorage cache when DATA_VERSION changes
-    if (localStorage.getItem('scc_data_version') !== DATA_VERSION) {
-      localStorage.setItem('scc_members', JSON.stringify(initialMembers));
-      localStorage.setItem('scc_contributions', JSON.stringify(initialContributions));
-      localStorage.setItem('scc_data_version', DATA_VERSION);
-    }
+    // Holds full shared JSON from Django so saving preserves venues, hosts, and calendar events
+    let fullServerState = {};
 
-    // State object (bound directly to Django admin status)
+    // State object (bound directly to Django admin status and shared server data)
     let appState = {
       semester: "2026/2027-1",
-      members: JSON.parse(localStorage.getItem('scc_members')) || initialMembers,
-      contributions: JSON.parse(localStorage.getItem('scc_contributions')) || initialContributions,
-      attendance: JSON.parse(localStorage.getItem('scc_attendance_records')) || {},
+      members: initialMembers,
+      contributions: initialContributions,
+      attendance: {},
       activeMainTab: 'ledger',
       memberRoleFilter: 'all',
       isLeaderAuthenticated: IS_DJANGO_ADMIN
     };
 
+    // ==================== DATABASE API SYNC (SHARED WITH ALL MEMBERS) ====================
+    async function loadTreasuryStateFromServer() {
+      try {
+        const response = await fetch("/api/scc-state/", {
+          headers: { "Accept": "application/json" }
+        });
+        if (!response.ok) return;
+
+        const serverData = await response.json();
+        if (!serverData || Object.keys(serverData).length === 0) return;
+
+        fullServerState = serverData;
+
+        // Load saved server data if version matches (or if no version reset was triggered)
+        if (!serverData.dataVersion || serverData.dataVersion === DATA_VERSION) {
+          if (Array.isArray(serverData.members) && serverData.members.length > 0) {
+            appState.members = serverData.members;
+          }
+          if (Array.isArray(serverData.contributions) && serverData.contributions.length > 0) {
+            appState.contributions = serverData.contributions;
+          }
+        }
+        if (serverData.attendance && typeof serverData.attendance === 'object') {
+          appState.attendance = serverData.attendance;
+        }
+      } catch (err) {
+        console.error("Failed to load shared treasury state:", err);
+      }
+    }
+
+    function buildSyncedDemoMembers() {
+      return appState.members.map(m => {
+        const dues = appState.contributions.filter(c => c.memberId === m.id);
+        const sem = dues.filter(c => c.category === 'Semestral Dues').reduce((acc, x) => acc + x.paid, 0);
+        const anim = dues.filter(c => c.category === 'Animation Levy').reduce((acc, x) => acc + x.paid, 0);
+
+        return {
+          name: m.name,
+          year: m.year,
+          semestral: sem >= 400 ? "Fully Paid" : (sem > 0 ? "Partially Paid" : "Pending"),
+          animation: anim >= 100 ? "Fully Paid" : (anim > 0 ? "Partially Paid" : "Pending"),
+          attendance: ""
+        };
+      });
+    }
+
+    async function saveTreasuryStateToServer() {
+      if (!IS_DJANGO_ADMIN) return false;
+
+      const payload = {
+        ...fullServerState,
+        dataVersion: DATA_VERSION,
+        members: appState.members,
+        contributions: appState.contributions,
+        attendance: appState.attendance,
+        demoMembers: buildSyncedDemoMembers()
+      };
+
+      fullServerState = payload;
+
+      try {
+        const response = await fetch("/api/scc-state/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": CSRF_TOKEN
+          },
+          body: JSON.stringify(payload)
+        });
+        return response.ok;
+      } catch (err) {
+        console.error("Failed to save shared treasury state:", err);
+        return false;
+      }
+    }
+
     // Boot system
-    window.onload = function() {
+    window.onload = async function() {
       lucide.createIcons();
       updateLiturgicalBadge();
       updateAuthButtonState();
+      await loadTreasuryStateFromServer();
       recalculateFinancialMetrics();
       renderLedgerTable();
       if (IS_DJANGO_ADMIN) {
@@ -1236,7 +1310,7 @@
       });
     }
 
-    function savePaymentRecord(e) {
+    async function savePaymentRecord(e) {
       e.preventDefault();
       if (!IS_DJANGO_ADMIN) return;
 
@@ -1271,7 +1345,6 @@
             remarks
           };
         }
-        showToast("Payment record updated successfully!");
       } else {
         const newRecord = {
           id: Date.now(),
@@ -1287,13 +1360,20 @@
           remarks
         };
         appState.contributions.unshift(newRecord);
-        showToast(`Payment of KES ${paid} recorded for ${member.name}!`);
       }
 
-      localStorage.setItem('scc_contributions', JSON.stringify(appState.contributions));
+      const saved = await saveTreasuryStateToServer();
       recalculateFinancialMetrics();
       renderLedgerTable();
       closePaymentModal();
+
+      if (saved) {
+        showToast(editingContributionId
+          ? "Payment record updated & saved for all members!"
+          : `Payment of KES ${paid} recorded for ${member.name}!`);
+      } else {
+        showToast("Updated locally, but could not save to server.");
+      }
     }
 
     function exportContributionsCSV() {
@@ -1360,7 +1440,6 @@ _Treasurer: Sis. Mercy Gacheri_`;
           record[m.id] = { status: 'Present', remarks: '' };
         });
         appState.attendance[key] = record;
-        localStorage.setItem('scc_attendance_records', JSON.stringify(appState.attendance));
       }
 
       renderAttendanceTable(record);
@@ -1422,37 +1501,39 @@ _Treasurer: Sis. Mercy Gacheri_`;
     }
 
     function setMemberAttendance(memberId, newStatus) {
-      requireLeaderAuth("update roll-call attendance", () => {
+      requireLeaderAuth("update roll-call attendance", async () => {
         const key = getAttendanceKey();
         if (!appState.attendance[key]) appState.attendance[key] = {};
         if (!appState.attendance[key][memberId]) appState.attendance[key][memberId] = { status: 'Present', remarks: '' };
 
         appState.attendance[key][memberId].status = newStatus;
-        localStorage.setItem('scc_attendance_records', JSON.stringify(appState.attendance));
         renderAttendanceTable(appState.attendance[key]);
+        await saveTreasuryStateToServer();
       });
     }
 
     function updateAttendanceRemark(memberId, text) {
-      requireLeaderAuth("save roll-call remarks", () => {
+      requireLeaderAuth("save roll-call remarks", async () => {
         const key = getAttendanceKey();
         if (!appState.attendance[key]) appState.attendance[key] = {};
         if (!appState.attendance[key][memberId]) appState.attendance[key][memberId] = { status: 'Present', remarks: '' };
         appState.attendance[key][memberId].remarks = text;
-        localStorage.setItem('scc_attendance_records', JSON.stringify(appState.attendance));
+        await saveTreasuryStateToServer();
       });
     }
 
     function markAllPresent() {
-      requireLeaderAuth("mark roll-call", () => {
+      requireLeaderAuth("mark roll-call", async () => {
         const key = getAttendanceKey();
         if (!appState.attendance[key]) appState.attendance[key] = {};
         appState.members.forEach(m => {
           appState.attendance[key][m.id] = { status: 'Present', remarks: '' };
         });
-        localStorage.setItem('scc_attendance_records', JSON.stringify(appState.attendance));
         renderAttendanceTable(appState.attendance[key]);
-        showToast("Marked all registered members as Present!");
+        const saved = await saveTreasuryStateToServer();
+        showToast(saved
+          ? "Marked all registered members as Present & saved!"
+          : "Marked locally, but could not save to server.");
       });
     }
 
@@ -1606,7 +1687,7 @@ _Secretary Register • St. Matthew Community_`;
       if (modal) modal.classList.add('hidden');
     }
 
-    function saveNewMember(e) {
+    async function saveNewMember(e) {
       e.preventDefault();
       if (!IS_DJANGO_ADMIN) return;
 
@@ -1618,7 +1699,10 @@ _Secretary Register • St. Matthew Community_`;
       const hostel = document.getElementById('newMemberHostel').value;
       const isLeader = role !== "Member";
 
-      const newId = appState.members.length + 1;
+      const newId = appState.members.length > 0
+        ? Math.max(...appState.members.map(m => m.id)) + 1
+        : 1;
+
       const member = {
         id: newId,
         name,
@@ -1631,7 +1715,6 @@ _Secretary Register • St. Matthew Community_`;
       };
 
       appState.members.push(member);
-      localStorage.setItem('scc_members', JSON.stringify(appState.members));
 
       // Auto-create pending Semestral Dues & Animation Levy records for the new member
       const baseId = Date.now();
@@ -1663,14 +1746,19 @@ _Secretary Register • St. Matthew Community_`;
           remarks: "New registration"
         }
       );
-      localStorage.setItem('scc_contributions', JSON.stringify(appState.contributions));
 
+      const saved = await saveTreasuryStateToServer();
       populateMemberSelectDropdown();
       recalculateFinancialMetrics();
       renderLedgerTable();
       renderMemberCards();
       closeMemberModal();
-      showToast(`Member ${name} registered successfully!`);
+
+      if (saved) {
+        showToast(`Member ${name} registered & saved for all members!`);
+      } else {
+        showToast(`Member ${name} added locally, but could not save to server.`);
+      }
     }
 
     function switchSemester(val) {

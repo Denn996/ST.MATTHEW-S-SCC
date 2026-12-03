@@ -1004,6 +1004,7 @@
   <!-- ==================== CORE JAVASCRIPT APPLICATION LOGIC ==================== -->
   <script>
     const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
+    const CSRF_TOKEN = "{{ csrf_token }}";
 
     function renderIcons() {
       if (typeof lucide !== 'undefined') {
@@ -1130,13 +1131,16 @@
       ]
     };
 
-    // Load from LocalStorage or initialize
+    // Holds full server JSON so saving preserves index.html fields (e.g., demoMembers)
+    let fullServerState = {};
+
+    // In-memory state populated from Django API
     let appState = {
-      previousHosts: JSON.parse(localStorage.getItem('scc_previous_hosts')) || defaultData.previousHosts,
-      activeHost: JSON.parse(localStorage.getItem('scc_active_host')) || defaultData.activeHost,
-      nextHost: JSON.parse(localStorage.getItem('scc_next_host')) || defaultData.nextHost,
-      adoration: JSON.parse(localStorage.getItem('scc_adoration')) || defaultData.adoration,
-      events: JSON.parse(localStorage.getItem('scc_events')) || defaultData.events,
+      previousHosts: defaultData.previousHosts,
+      activeHost: defaultData.activeHost,
+      nextHost: defaultData.nextHost,
+      adoration: defaultData.adoration,
+      events: defaultData.events,
       calendarDate: new Date(),
       currentView: 'month',
       activeFilter: 'all',
@@ -1144,8 +1148,98 @@
       isLeaderUnlocked: IS_DJANGO_ADMIN
     };
 
+    // ==================== DATABASE API SYNC (SHARED WITH ALL MEMBERS) ====================
+    async function loadCalendarStateFromServer() {
+      try {
+        const response = await fetch("/api/scc-state/", {
+          headers: { "Accept": "application/json" }
+        });
+        if (!response.ok) return;
+
+        const serverData = await response.json();
+        if (!serverData || Object.keys(serverData).length === 0) return;
+
+        fullServerState = serverData;
+
+        if (Array.isArray(serverData.previousHosts) && serverData.previousHosts.length > 0) {
+          appState.previousHosts = serverData.previousHosts;
+        }
+        if (serverData.activeHost) {
+          appState.activeHost = serverData.activeHost;
+        } else if (serverData.wednesday) {
+          // Sync if updated from index.html
+          appState.activeHost.venue = serverData.wednesday.venue || appState.activeHost.venue;
+          appState.activeHost.animator = serverData.wednesday.animator || appState.activeHost.animator;
+          if (serverData.wednesday.notes) appState.activeHost.focus = serverData.wednesday.notes;
+        }
+
+        if (serverData.nextHost) {
+          appState.nextHost = serverData.nextHost;
+        }
+        if (serverData.adoration) {
+          appState.adoration = serverData.adoration;
+        } else if (serverData.thursday) {
+          appState.adoration.venue = serverData.thursday.venue || appState.adoration.venue;
+        }
+
+        if (Array.isArray(serverData.events) && serverData.events.length > 0) {
+          appState.events = serverData.events;
+        }
+      } catch (err) {
+        console.error("Failed to load shared calendar state:", err);
+      }
+    }
+
+    async function saveCalendarStateToServer() {
+      if (!IS_DJANGO_ADMIN) return false;
+
+      // Keep both calendar.html and index.html keys synchronized in the same JSON object
+      const formattedWedVenue = appState.activeHost.venue.includes('(Host:')
+        ? appState.activeHost.venue
+        : `${appState.activeHost.venue} (Host: ${appState.activeHost.name})`;
+
+      const payload = {
+        ...fullServerState,
+        previousHosts: appState.previousHosts,
+        activeHost: appState.activeHost,
+        nextHost: appState.nextHost,
+        adoration: appState.adoration,
+        events: appState.events,
+        wednesday: {
+          ...(fullServerState.wednesday || {}),
+          venue: formattedWedVenue,
+          time: (fullServerState.wednesday && fullServerState.wednesday.time) || "7:30 PM – 9:30 PM",
+          animator: appState.activeHost.animator,
+          notes: appState.activeHost.focus
+        },
+        thursday: {
+          ...(fullServerState.thursday || {}),
+          venue: appState.adoration.venue,
+          time: (fullServerState.thursday && fullServerState.thursday.time) || "7:30 PM – 9:00 PM"
+        }
+      };
+
+      fullServerState = payload;
+
+      try {
+        const response = await fetch("/api/scc-state/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": CSRF_TOKEN
+          },
+          body: JSON.stringify(payload)
+        });
+        return response.ok;
+      } catch (err) {
+        console.error("Failed to save shared calendar state:", err);
+        return false;
+      }
+    }
+
     // Boot App
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', async function() {
+      await loadCalendarStateFromServer();
       initCountdowns();
       setInterval(tickCountdowns, 1000);
       renderIcons();
@@ -1229,11 +1323,10 @@
       };
       appState.previousHosts.unshift(archivedEntry);
       appState.previousHosts = appState.previousHosts.slice(0, 15);
-      localStorage.setItem('scc_previous_hosts', JSON.stringify(appState.previousHosts));
     }
 
     // One-click rotation: moves Active -> Previous, Next -> Active
-    function promoteNextHostToActive() {
+    async function promoteNextHostToActive() {
       if (!requireAdminAccess("rotate weekly hosts")) return;
 
       // 1. Archive current active host into Previous Hosts
@@ -1256,12 +1349,15 @@
         theme: "Upcoming Sunday Gospel"
       };
 
-      localStorage.setItem('scc_active_host', JSON.stringify(appState.activeHost));
-      localStorage.setItem('scc_next_host', JSON.stringify(appState.nextHost));
-
+      const saved = await saveCalendarStateToServer();
       renderVenueCards();
       setReminderTemplate('wed');
-      showToast("Rotated! Outgoing host moved to Previous Week and Next Host is now Active.");
+
+      if (saved) {
+        showToast("Rotated & saved for all members! Outgoing host moved to Previous Week.");
+      } else {
+        showToast("Rotated locally, but failed to save to server.");
+      }
     }
 
     function openHistoryModal() {
@@ -1852,7 +1948,7 @@ Come receive spiritual renewal and peace.`;
       document.getElementById('editNextTheme').value = appState.nextHost.theme || '';
     }
 
-    function saveLeaderVenues(e) {
+    async function saveLeaderVenues(e) {
       if (e) e.preventDefault();
       if (!requireAdminAccess("save venue updates")) return;
 
@@ -1884,17 +1980,19 @@ Come receive spiritual renewal and peace.`;
         theme: document.getElementById('editNextTheme').value.trim()
       };
 
-      localStorage.setItem('scc_active_host', JSON.stringify(appState.activeHost));
-      localStorage.setItem('scc_adoration', JSON.stringify(appState.adoration));
-      localStorage.setItem('scc_next_host', JSON.stringify(appState.nextHost));
-
+      const saved = await saveCalendarStateToServer();
       renderVenueCards();
       setReminderTemplate('wed');
       closeLeaderModal();
-      showToast("Host rotated! Outgoing host archived to Previous Week.");
+
+      if (saved) {
+        showToast("Host rotated & saved to server for all members!");
+      } else {
+        showToast("Updated locally, but could not save to server.");
+      }
     }
 
-    function saveLeaderNewEvent(e) {
+    async function saveLeaderNewEvent(e) {
       if (e) e.preventDefault();
       if (!requireAdminAccess("add new events")) return;
 
@@ -1911,10 +2009,15 @@ Come receive spiritual renewal and peace.`;
       };
 
       appState.events.push(newEvent);
-      localStorage.setItem('scc_events', JSON.stringify(appState.events));
+      const saved = await saveCalendarStateToServer();
       renderCalendar();
       closeLeaderModal();
-      showToast("New event added to semester calendar!");
+
+      if (saved) {
+        showToast("New event saved to semester calendar for all members!");
+      } else {
+        showToast("Added locally, but could not save to server.");
+      }
     }
 
     // ==================== CALENDAR SYNC & EXPORT UTILITIES ====================

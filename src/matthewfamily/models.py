@@ -50,3 +50,12 @@ class DailyReading(models.Model):
 
     def __str__(self):
         return f"{self.date} - {self.liturgical_title}"
+
+
+class SCCConfiguration(models.Model):
+    # Stores your sccState object centrally in the database
+    state_data = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"SCC State (Last updated: {self.updated_at})"

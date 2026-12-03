@@ -1,3 +1,7 @@
+import json
+from django.http import JsonResponse
+from .models import SCCConfiguration
+from django.views.decorators.http import require_http_methods
 from django.shortcuts import redirect, render, get_object_or_404
 from django.contrib.auth import authenticate, login as auth_login, logout
 from django.contrib.auth.models import User
@@ -211,3 +215,18 @@ def reject_member(request, user_id):
     member.delete()
     messages.error(request, f"Registration request for {username} was rejected and removed.")
     return redirect('pending_approvals')
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def scc_state_api(request):
+    config, _ = SCCConfiguration.objects.get_or_create(id=1)
+
+    if request.method == "POST":
+        if not request.user.is_staff:
+            return JsonResponse({"error": "Admin access required"}, status=403)
+        data = json.loads(request.body)
+        config.state_data = data
+        config.save()
+        return JsonResponse({"status": "saved"})
+
+    return JsonResponse(config.state_data)

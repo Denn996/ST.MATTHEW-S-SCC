@@ -11,4 +11,5 @@ urlpatterns = [
     path('approvals/', views.pending_approvals, name='pending_approvals'),
     path('approvals/approve/<int:user_id>/', views.approve_member, name='approve_member'),
     path('approvals/reject/<int:user_id>/', views.reject_member, name='reject_member'),
+    path("api/scc-state/", views.scc_state_api, name="scc_state_api"),
 ]

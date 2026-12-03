@@ -1004,8 +1004,9 @@
   </footer>
 
   <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
-  <script>
+ <script>
     const IS_DJANGO_ADMIN = "{{ user.is_staff|yesno:'true,false' }}" === "true";
+    const CSRF_TOKEN = "{{ csrf_token }}";
     let activeReadingTabKey = 'today';
 
     // Automatic Catholic Mass Readings injected from Django DailyReading model
@@ -1205,9 +1206,10 @@
       fetchNextDay();
     }
 
-    // State storage for weekly venues and activities
+    // State storage for weekly venues, host history, and activities
     const sccState = {
       readings: LIVE_READINGS,
+      previousHosts: [],
       wednesday: {
         venue: "{{ wednesday.venue|default:'Block 3, Room 14 (Host: Bro. Dennis Njoroge)'|escapejs }}",
         time: "{{ wednesday.time_range|default:'7:30 PM – 9:30 PM'|escapejs }}",
@@ -1306,16 +1308,66 @@
       }
     };
 
-    // ==================== HOST ROTATION & ARCHIVE LOGIC ====================
-    function getPreviousHosts() {
+    // ==================== DATABASE API SYNC (SHARED WITH ALL MEMBERS) ====================
+    async function loadSCCStateFromServer() {
       try {
-        return JSON.parse(localStorage.getItem('scc_previous_hosts')) || [];
-      } catch (e) {
-        return [];
+        const response = await fetch("/api/scc-state/", {
+          headers: { "Accept": "application/json" }
+        });
+        if (!response.ok) return;
+
+        const serverData = await response.json();
+        if (!serverData || Object.keys(serverData).length === 0) return;
+
+        if (serverData.wednesday) {
+          Object.assign(sccState.wednesday, serverData.wednesday);
+        }
+        if (serverData.thursday) {
+          Object.assign(sccState.thursday, serverData.thursday);
+        }
+        if (Array.isArray(serverData.previousHosts)) {
+          sccState.previousHosts = serverData.previousHosts;
+        }
+        if (Array.isArray(serverData.demoMembers) && serverData.demoMembers.length > 0) {
+          sccState.demoMembers = serverData.demoMembers;
+        }
+      } catch (err) {
+        console.error("Failed to load shared SCC state:", err);
       }
     }
 
-    function archiveCurrentHostBeforeUpdate(newVenueAndHost, newAnimator, newTime) {
+    async function saveSCCStateToServer() {
+      if (!IS_DJANGO_ADMIN) return false;
+
+      const payload = {
+        wednesday: sccState.wednesday,
+        thursday: sccState.thursday,
+        previousHosts: sccState.previousHosts,
+        demoMembers: sccState.demoMembers
+      };
+
+      try {
+        const response = await fetch("/api/scc-state/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": CSRF_TOKEN
+          },
+          body: JSON.stringify(payload)
+        });
+        return response.ok;
+      } catch (err) {
+        console.error("Failed to save shared SCC state:", err);
+        return false;
+      }
+    }
+
+    // ==================== HOST ROTATION & ARCHIVE LOGIC ====================
+    function getPreviousHosts() {
+      return Array.isArray(sccState.previousHosts) ? sccState.previousHosts : [];
+    }
+
+    function archiveCurrentHostBeforeUpdate(newVenueAndHost) {
       const currentVenue = sccState.wednesday.venue;
       const currentAnimator = sccState.wednesday.animator;
       const currentTime = sccState.wednesday.time;
@@ -1336,7 +1388,7 @@
         })
       });
 
-      localStorage.setItem('scc_previous_hosts', JSON.stringify(history.slice(0, 12)));
+      sccState.previousHosts = history.slice(0, 12);
     }
 
     function renderPreviousHosts() {
@@ -1376,7 +1428,10 @@
       const venueForm = document.getElementById('venueEditForm');
       if (!venueForm) return;
 
-      venueForm.addEventListener('submit', function () {
+      venueForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (!requireAdminAccess("update weekly venues")) return;
+
         const newWedVenue = document.getElementById('inputWedVenue').value.trim();
         const newWedTime = document.getElementById('inputWedTime').value.trim();
         const newWedAnimator = document.getElementById('inputWedAnimator').value.trim();
@@ -1384,21 +1439,31 @@
         const newThuTime = document.getElementById('inputThuTime').value.trim();
 
         // 1. Move outgoing Wednesday host into Previous Hosts history
-        archiveCurrentHostBeforeUpdate(newWedVenue, newWedAnimator, newWedTime);
+        archiveCurrentHostBeforeUpdate(newWedVenue);
 
-        // 2. Save new active Wednesday host (synced with calendar.html)
-        localStorage.setItem('scc_active_host', JSON.stringify({
-          venue: newWedVenue,
-          name: newWedAnimator,
-          animator: newWedAnimator,
-          time: newWedTime
-        }));
+        // 2. Update in-memory sccState
+        sccState.wednesday.venue = newWedVenue.includes('(Host:')
+          ? newWedVenue
+          : `${newWedVenue} (Host: ${newWedAnimator})`;
+        sccState.wednesday.time = newWedTime;
+        sccState.wednesday.animator = newWedAnimator;
 
-        // 3. Save Thursday Adoration venue
-        localStorage.setItem('scc_adoration', JSON.stringify({
-          venue: newThuVenue,
-          time: newThuTime
-        }));
+        sccState.thursday.venue = newThuVenue;
+        sccState.thursday.time = newThuTime;
+
+        // 3. Persist to Django database so all members see updates
+        const saved = await saveSCCStateToServer();
+
+        // 4. Refresh UI immediately
+        applyVenueStateToUI();
+        renderPreviousHosts();
+        closeVenueModal();
+
+        if (saved) {
+          showToast("Venues & host rotation saved for all members!");
+        } else {
+          showToast("Error: Could not save to server. Check connection.");
+        }
       });
     }
 
@@ -1447,25 +1512,6 @@
       });
     }
 
-    // Sync sccState with localStorage (shared with Calendar & Venues page)
-    function loadSavedVenues() {
-      const savedHost = JSON.parse(localStorage.getItem('scc_active_host'));
-      const savedAdoration = JSON.parse(localStorage.getItem('scc_adoration'));
-
-      if (savedHost && savedHost.venue) {
-        sccState.wednesday.venue = savedHost.venue.includes('(Host:')
-          ? savedHost.venue
-          : `${savedHost.venue} (Host: ${savedHost.name})`;
-        sccState.wednesday.animator = savedHost.animator || sccState.wednesday.animator;
-        if (savedHost.time) sccState.wednesday.time = savedHost.time;
-        if (savedHost.focus) sccState.wednesday.notes = savedHost.focus;
-      }
-      if (savedAdoration && savedAdoration.venue) {
-        sccState.thursday.venue = savedAdoration.venue;
-        if (savedAdoration.time) sccState.thursday.time = savedAdoration.time;
-      }
-    }
-
     // Apply current sccState values to the Home page cards immediately
     function applyVenueStateToUI() {
       const elWedVenue = document.getElementById('cardWedVenue');
@@ -1493,10 +1539,10 @@
     }
 
     // Initialize application on page load
-    window.onload = function() {
+    window.onload = async function() {
       lucide.createIcons();
       syncLiturgicalDates();
-      loadSavedVenues();
+      await loadSCCStateFromServer();
       applyVenueStateToUI();
       renderPreviousHosts();
       attachVenueRotationHandler();
@@ -1824,6 +1870,6 @@
         toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
       }, 3500);
     }
-  </script>
+  </script>  
 </body>
 </html>
